@@ -60,39 +60,31 @@ variable "labels" {
 }
 
 variable "service_accounts" {
-  description = "Map of service accounts to create with their roles"
+  description = "Map of service accounts with project-level roles only (resource-level roles are in each module)"
   type = map(object({
-    display_name = string
-    description  = string
-    roles        = list(string)
+    display_name  = string
+    description   = string
+    project_roles = list(string)
   }))
   default = {
     app = {
       display_name = "SRI Application Service Account"
       description  = "Used by Cloud Run to access Cloud SQL, Secret Manager, Vertex AI"
-      roles = [
+      project_roles = [
         "roles/cloudsql.client",
-        "roles/secretmanager.secretAccessor",
         "roles/aiplatform.user",
         "roles/logging.logWriter",
-        "roles/storage.objectViewer",
       ]
     }
     deploy = {
       display_name = "SRI CI/CD Deployment Service Account"
       description  = "Used by CI/CD pipeline to build and deploy containers"
-      roles = [
-        "roles/artifactregistry.writer",
-        "roles/run.admin",
-        "roles/iam.serviceAccountUser",
-      ]
+      project_roles = []
     }
     scheduler = {
       display_name = "SRI Cloud Scheduler Service Account"
       description  = "Used by Cloud Scheduler to invoke Cloud Run"
-      roles = [
-        "roles/run.invoker",
-      ]
+      project_roles = []
     }
   }
 }

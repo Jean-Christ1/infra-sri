@@ -99,3 +99,15 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "invoker_service_account_emails" {
+  description = "Map of service account emails to grant run.invoker on this service"
+  type        = map(string)
+  default     = {}
+}
+
+variable "admin_service_account_emails" {
+  description = "Map of service account emails to grant run.admin on this service"
+  type        = map(string)
+  default     = {}
+}

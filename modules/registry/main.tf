@@ -26,3 +26,17 @@ resource "google_artifact_registry_repository" "docker" {
     }
   }
 }
+
+# ---------------------------------------------------------------------------
+# Resource-level IAM: grant writer access on this specific repository
+# ---------------------------------------------------------------------------
+
+resource "google_artifact_registry_repository_iam_member" "writers" {
+  for_each = var.writer_service_account_emails
+
+  project    = var.project_id
+  location   = var.region
+  repository = google_artifact_registry_repository.docker.repository_id
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${each.value}"
+}

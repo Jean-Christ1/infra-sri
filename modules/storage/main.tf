@@ -34,3 +34,30 @@ resource "google_storage_bucket" "buckets" {
 
   labels = var.labels
 }
+
+# ---------------------------------------------------------------------------
+# Resource-level IAM: grant objectViewer on specific buckets
+# ---------------------------------------------------------------------------
+
+locals {
+  bucket_viewer_pairs = flatten([
+    for bucket_key, bucket in google_storage_bucket.buckets : [
+      for sa_key, sa_email in var.viewer_service_account_emails : {
+        bucket_key = bucket_key
+        sa_key     = sa_key
+        bucket     = bucket.name
+        email      = sa_email
+      }
+    ]
+  ])
+}
+
+resource "google_storage_bucket_iam_member" "viewers" {
+  for_each = {
+    for pair in local.bucket_viewer_pairs : "${pair.bucket_key}-${pair.sa_key}" => pair
+  }
+
+  bucket = each.value.bucket
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${each.value.email}"
+}

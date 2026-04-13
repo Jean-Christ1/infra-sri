@@ -59,6 +59,13 @@ module "iam" {
 
   service_accounts = var.service_accounts
 
+  deploy_impersonation = {
+    deploy_as_app = {
+      actor_sa_key  = "deploy"
+      target_sa_key = "app"
+    }
+  }
+
   depends_on = [module.project_apis]
 }
 
@@ -110,6 +117,10 @@ module "storage" {
   naming_prefix = local.naming_prefix
   labels        = module.labels.standard
 
+  viewer_service_account_emails = {
+    app = module.iam.service_account_emails["app"]
+  }
+
   depends_on = [module.project_apis]
 }
 
@@ -124,6 +135,10 @@ module "registry" {
   region        = var.region
   naming_prefix = local.naming_prefix
   labels        = module.labels.standard
+
+  writer_service_account_emails = {
+    deploy = module.iam.service_account_emails["deploy"]
+  }
 
   depends_on = [module.project_apis]
 }
@@ -145,6 +160,14 @@ module "compute" {
   cpu                   = "2"
   memory                = "2Gi"
   timeout_seconds       = 900
+
+  invoker_service_account_emails = {
+    scheduler = module.iam.service_account_emails["scheduler"]
+  }
+
+  admin_service_account_emails = {
+    deploy = module.iam.service_account_emails["deploy"]
+  }
 
   depends_on = [
     module.networking,

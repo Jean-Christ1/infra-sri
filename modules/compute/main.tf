@@ -64,3 +64,27 @@ resource "google_cloud_run_v2_service" "api" {
 
   labels = var.labels
 }
+
+# ---------------------------------------------------------------------------
+# Resource-level IAM: grant roles on this specific Cloud Run service
+# ---------------------------------------------------------------------------
+
+resource "google_cloud_run_v2_service_iam_member" "invokers" {
+  for_each = var.invoker_service_account_emails
+
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.api.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${each.value}"
+}
+
+resource "google_cloud_run_v2_service_iam_member" "admins" {
+  for_each = var.admin_service_account_emails
+
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.api.name
+  role     = "roles/run.admin"
+  member   = "serviceAccount:${each.value}"
+}

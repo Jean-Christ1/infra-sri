@@ -22,5 +22,4 @@ state_buckets = {
 
 project_ids = [
   "man-prj-sri-np",
-  "man-prj-sri-p",
 ]

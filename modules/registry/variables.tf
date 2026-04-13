@@ -35,3 +35,9 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "writer_service_account_emails" {
+  description = "Map of service account emails to grant artifactregistry.writer on this repository"
+  type        = map(string)
+  default     = {}
+}

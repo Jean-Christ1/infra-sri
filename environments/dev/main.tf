@@ -49,6 +49,9 @@ module "networking" {
 
 # ---------------------------------------------------------------------------
 # Module: IAM
+# Service accounts + project-level roles (only those that cannot be
+# granted at resource level: cloudsql.client, aiplatform.user,
+# logging.logWriter). Resource-level roles are in each module below.
 # ---------------------------------------------------------------------------
 
 module "iam" {
@@ -59,11 +62,19 @@ module "iam" {
 
   service_accounts = var.service_accounts
 
+  deploy_impersonation = {
+    deploy_as_app = {
+      actor_sa_key  = "deploy"
+      target_sa_key = "app"
+    }
+  }
+
   depends_on = [module.project_apis]
 }
 
 # ---------------------------------------------------------------------------
 # Module: Secrets
+# (already grants secretmanager.secretAccessor at resource level)
 # ---------------------------------------------------------------------------
 
 module "secrets" {
@@ -100,6 +111,7 @@ module "database" {
 
 # ---------------------------------------------------------------------------
 # Module: Storage
+# Grants storage.objectViewer to the app SA at bucket level
 # ---------------------------------------------------------------------------
 
 module "storage" {
@@ -111,11 +123,16 @@ module "storage" {
   labels        = module.labels.standard
   force_destroy = true
 
+  viewer_service_account_emails = {
+    app = module.iam.service_account_emails["app"]
+  }
+
   depends_on = [module.project_apis]
 }
 
 # ---------------------------------------------------------------------------
 # Module: Registry
+# Grants artifactregistry.writer to the deploy SA at repository level
 # ---------------------------------------------------------------------------
 
 module "registry" {
@@ -126,11 +143,16 @@ module "registry" {
   naming_prefix = local.naming_prefix
   labels        = module.labels.standard
 
+  writer_service_account_emails = {
+    deploy = module.iam.service_account_emails["deploy"]
+  }
+
   depends_on = [module.project_apis]
 }
 
 # ---------------------------------------------------------------------------
 # Module: Compute (Cloud Run)
+# Grants run.invoker to scheduler SA, run.admin to deploy SA
 # ---------------------------------------------------------------------------
 
 module "compute" {
@@ -146,6 +168,14 @@ module "compute" {
   cpu                   = "1"
   memory                = "512Mi"
   timeout_seconds       = 300
+
+  invoker_service_account_emails = {
+    scheduler = module.iam.service_account_emails["scheduler"]
+  }
+
+  admin_service_account_emails = {
+    deploy = module.iam.service_account_emails["deploy"]
+  }
 
   depends_on = [
     module.networking,

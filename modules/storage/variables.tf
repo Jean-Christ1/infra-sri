@@ -55,3 +55,9 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "viewer_service_account_emails" {
+  description = "Map of service account emails to grant storage.objectViewer on all buckets"
+  type        = map(string)
+  default     = {}
+}
