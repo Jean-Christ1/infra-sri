@@ -17,4 +17,13 @@ locals {
   naming_prefix = "${var.organization}-${var.project_name}-${var.environment}"
 }
 
-# Module calls will be added sequentially as modules are implemented
+# ---------------------------------------------------------------------------
+# Module: API Activation
+# ---------------------------------------------------------------------------
+
+module "project_apis" {
+  source = "../../modules/project-apis"
+
+  project_id = var.project_id
+  api_list   = var.api_list
+}

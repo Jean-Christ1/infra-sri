@@ -53,3 +53,22 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "api_list" {
+  description = "List of GCP APIs to enable on the project"
+  type        = list(string)
+  default = [
+    "run.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "sqladmin.googleapis.com",
+    "secretmanager.googleapis.com",
+    "logging.googleapis.com",
+    "aiplatform.googleapis.com",
+    "iam.googleapis.com",
+    "compute.googleapis.com",
+    "vpcaccess.googleapis.com",
+    "cloudscheduler.googleapis.com",
+    "storage.googleapis.com",
+    "monitoring.googleapis.com",
+  ]
+}
