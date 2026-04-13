@@ -117,9 +117,11 @@ plan:dev:
   variables:
     ENVIRONMENT: dev
   script:
-    - terraform plan -var-file=terraform.tfvars -input=false
+    - terraform plan -var-file=terraform.tfvars -input=false -lock=false
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
+      exists:
+        - environments/dev/terraform.tfvars
 
 plan:rec:
   extends: .terraform_plan
@@ -127,9 +129,11 @@ plan:rec:
   variables:
     ENVIRONMENT: rec
   script:
-    - terraform plan -var-file=terraform.tfvars -input=false
+    - terraform plan -var-file=terraform.tfvars -input=false -lock=false
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
+      exists:
+        - environments/rec/terraform.tfvars
 
 plan:prd:
   extends: .terraform_plan
@@ -137,9 +141,11 @@ plan:prd:
   variables:
     ENVIRONMENT: prd
   script:
-    - terraform plan -var-file=terraform.tfvars -input=false
+    - terraform plan -var-file=terraform.tfvars -input=false -lock=false
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+      exists:
+        - environments/prd/terraform.tfvars
 
 # ---------------------------------------------------------------------------
 # Stage: Apply (manual trigger only)

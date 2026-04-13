@@ -77,13 +77,13 @@ variable "service_accounts" {
       ]
     }
     deploy = {
-      display_name = "SRI CI/CD Deployment Service Account"
-      description  = "Used by CI/CD pipeline to build and deploy containers"
+      display_name  = "SRI CI/CD Deployment Service Account"
+      description   = "Used by CI/CD pipeline to build and deploy containers"
       project_roles = []
     }
     scheduler = {
-      display_name = "SRI Cloud Scheduler Service Account"
-      description  = "Used by Cloud Scheduler to invoke Cloud Run"
+      display_name  = "SRI Cloud Scheduler Service Account"
+      description   = "Used by Cloud Scheduler to invoke Cloud Run"
       project_roles = []
     }
   }
