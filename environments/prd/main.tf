@@ -74,3 +74,24 @@ module "secrets" {
 
   depends_on = [module.iam]
 }
+
+# ---------------------------------------------------------------------------
+# Module: Database
+# ---------------------------------------------------------------------------
+
+module "database" {
+  source = "../../modules/database"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = local.common_labels
+
+  vpc_self_link          = module.networking.vpc_self_link
+  tier                   = "db-custom-2-7680"
+  availability_type      = "REGIONAL"
+  deletion_protection    = true
+  point_in_time_recovery = true
+
+  depends_on = [module.networking, module.iam]
+}
