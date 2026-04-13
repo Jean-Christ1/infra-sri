@@ -4,21 +4,21 @@
 # -----------------------------------------------------------------------------
 
 locals {
-  common_labels = merge(
-    {
-      environment = var.environment
-      project     = var.project_name
-      team        = var.team
-      managed_by  = "terraform"
-      domain      = "supply-chain"
-      owner       = "b-prigent"
-      region      = "ew1"
-      lifecycle   = var.environment
-    },
-    var.labels
-  )
-
   naming_prefix = "${var.organization}-${var.project_name}-${var.environment}"
+}
+
+# ---------------------------------------------------------------------------
+# Module: Labels
+# ---------------------------------------------------------------------------
+
+module "labels" {
+  source = "../../modules/labels"
+
+  environment  = var.environment
+  project_name = var.project_name
+  team         = var.team
+  owner        = var.owner
+  region       = var.region
 }
 
 # ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ module "networking" {
   project_id    = var.project_id
   region        = var.region
   naming_prefix = local.naming_prefix
-  labels        = local.common_labels
+  labels        = module.labels.standard
 
   depends_on = [module.project_apis]
 }
@@ -72,7 +72,7 @@ module "secrets" {
   project_id    = var.project_id
   region        = var.region
   naming_prefix = local.naming_prefix
-  labels        = local.common_labels
+  labels        = module.labels.standard
 
   app_service_account_email = module.iam.service_account_emails["app"]
 
@@ -89,7 +89,7 @@ module "database" {
   project_id    = var.project_id
   region        = var.region
   naming_prefix = local.naming_prefix
-  labels        = local.common_labels
+  labels        = module.labels.user_labels
 
   vpc_self_link       = module.networking.vpc_self_link
   tier                = "db-custom-2-7680"
@@ -108,7 +108,7 @@ module "storage" {
   project_id    = var.project_id
   region        = var.region
   naming_prefix = local.naming_prefix
-  labels        = local.common_labels
+  labels        = module.labels.standard
 
   depends_on = [module.project_apis]
 }
@@ -123,7 +123,7 @@ module "registry" {
   project_id    = var.project_id
   region        = var.region
   naming_prefix = local.naming_prefix
-  labels        = local.common_labels
+  labels        = module.labels.standard
 
   depends_on = [module.project_apis]
 }
@@ -138,7 +138,7 @@ module "compute" {
   project_id    = var.project_id
   region        = var.region
   naming_prefix = local.naming_prefix
-  labels        = local.common_labels
+  labels        = module.labels.standard
 
   service_account_email = module.iam.service_account_emails["app"]
   vpc_connector_id      = module.networking.connector_id
@@ -196,6 +196,7 @@ module "monitoring" {
 
   project_id    = var.project_id
   naming_prefix = local.naming_prefix
+  labels        = module.labels.user_labels
 
   alerts_enabled = true
 

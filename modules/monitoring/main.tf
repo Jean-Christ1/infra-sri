@@ -20,6 +20,7 @@ resource "google_monitoring_alert_policy" "cloud_run_error_rate" {
   display_name = "${var.naming_prefix} - Cloud Run High Error Rate"
   project      = var.project_id
   combiner     = "OR"
+  user_labels  = var.labels
 
   conditions {
     display_name = "Cloud Run 5xx error rate exceeds threshold"
@@ -52,6 +53,7 @@ resource "google_monitoring_alert_policy" "cloud_sql_cpu" {
   display_name = "${var.naming_prefix} - Cloud SQL High CPU"
   project      = var.project_id
   combiner     = "OR"
+  user_labels  = var.labels
 
   conditions {
     display_name = "Cloud SQL CPU utilization exceeds threshold"
