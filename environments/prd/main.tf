@@ -95,3 +95,107 @@ module "database" {
 
   depends_on = [module.networking, module.iam]
 }
+
+# ---------------------------------------------------------------------------
+# Module: Storage
+# ---------------------------------------------------------------------------
+
+module "storage" {
+  source = "../../modules/storage"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = local.common_labels
+
+  depends_on = [module.project_apis]
+}
+
+# ---------------------------------------------------------------------------
+# Module: Registry
+# ---------------------------------------------------------------------------
+
+module "registry" {
+  source = "../../modules/registry"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = local.common_labels
+
+  depends_on = [module.project_apis]
+}
+
+# ---------------------------------------------------------------------------
+# Module: Compute (Cloud Run)
+# ---------------------------------------------------------------------------
+
+module "compute" {
+  source = "../../modules/compute"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = local.common_labels
+
+  service_account_email = module.iam.service_account_emails["app"]
+  vpc_connector_id      = module.networking.connector_id
+  cpu                   = "2"
+  memory                = "2Gi"
+  timeout_seconds       = 900
+
+  depends_on = [
+    module.networking,
+    module.iam,
+    module.secrets,
+    module.database,
+    module.storage,
+    module.registry,
+  ]
+}
+
+# ---------------------------------------------------------------------------
+# Module: Scheduler
+# ---------------------------------------------------------------------------
+
+module "scheduler" {
+  source = "../../modules/scheduler"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+
+  target_uri                      = module.compute.service_uri
+  scheduler_service_account_email = module.iam.service_account_emails["scheduler"]
+
+  depends_on = [module.compute]
+}
+
+# ---------------------------------------------------------------------------
+# Module: Logging
+# ---------------------------------------------------------------------------
+
+module "logging" {
+  source = "../../modules/logging"
+
+  project_id          = var.project_id
+  naming_prefix       = local.naming_prefix
+  archive_bucket_name = module.storage.bucket_names["logs-archive"]
+
+  depends_on = [module.storage]
+}
+
+# ---------------------------------------------------------------------------
+# Module: Monitoring
+# ---------------------------------------------------------------------------
+
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  project_id    = var.project_id
+  naming_prefix = local.naming_prefix
+
+  alerts_enabled = true
+
+  depends_on = [module.compute]
+}
