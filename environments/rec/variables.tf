@@ -33,7 +33,7 @@ variable "environment" {
 variable "organization" {
   description = "Short organization identifier for naming convention"
   type        = string
-  default     = "mtu"
+  default     = "man"
 }
 
 variable "project_name" {
@@ -45,7 +45,7 @@ variable "project_name" {
 variable "team" {
   description = "Team responsible for the resources"
   type        = string
-  default     = "data-platform"
+  default     = "supply-chain"
 }
 
 variable "labels" {

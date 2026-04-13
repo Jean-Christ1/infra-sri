@@ -10,6 +10,10 @@ locals {
       project     = var.project_name
       team        = var.team
       managed_by  = "terraform"
+      domain      = "supply-chain"
+      owner       = "b-prigent"
+      region      = "ew1"
+      lifecycle   = var.environment
     },
     var.labels
   )
