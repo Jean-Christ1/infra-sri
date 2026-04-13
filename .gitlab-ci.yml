@@ -9,65 +9,84 @@ variables:
   TF_VERSION: "1.9.8"
   TF_ROOT: "environments"
 
+# ---------------------------------------------------------------------------
+# Base templates
+# ---------------------------------------------------------------------------
+
 .terraform_base:
   image:
     name: hashicorp/terraform:${TF_VERSION}
     entrypoint: [""]
+
+.terraform_validate:
+  extends: .terraform_base
+  before_script:
+    - cd ${TF_ROOT}/${ENVIRONMENT}
+    - terraform init -backend=false
+
+.terraform_plan:
+  extends: .terraform_base
   before_script:
     - cd ${TF_ROOT}/${ENVIRONMENT}
     - terraform init -backend=false
 
 # ---------------------------------------------------------------------------
 # Stage: Validate
+# Runs on: all merge requests, develop, main
 # ---------------------------------------------------------------------------
 
 validate:fmt:
+  extends: .terraform_base
   stage: validate
-  image:
-    name: hashicorp/terraform:${TF_VERSION}
-    entrypoint: [""]
   script:
     - terraform fmt -check -recursive
   rules:
-    - if: $CI_MERGE_REQUEST_ID
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
 
 validate:dev:
-  extends: .terraform_base
+  extends: .terraform_validate
   stage: validate
   variables:
     ENVIRONMENT: dev
   script:
     - terraform validate
   rules:
-    - if: $CI_MERGE_REQUEST_ID
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
 
 validate:rec:
-  extends: .terraform_base
+  extends: .terraform_validate
   stage: validate
   variables:
     ENVIRONMENT: rec
   script:
     - terraform validate
   rules:
-    - if: $CI_MERGE_REQUEST_ID
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
 
 validate:prd:
-  extends: .terraform_base
+  extends: .terraform_validate
   stage: validate
   variables:
     ENVIRONMENT: prd
   script:
     - terraform validate
   rules:
-    - if: $CI_MERGE_REQUEST_ID
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - environments/prd/**/*
+        - modules/**/*
     - if: $CI_COMMIT_BRANCH == "main"
 
 # ---------------------------------------------------------------------------
 # Stage: Security
+# Runs on: all merge requests, develop, main
 # ---------------------------------------------------------------------------
 
 security:gitleaks:
@@ -78,117 +97,110 @@ security:gitleaks:
   script:
     - gitleaks detect --source . --verbose
   rules:
-    - if: $CI_MERGE_REQUEST_ID
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
   allow_failure: false
 
 # ---------------------------------------------------------------------------
 # Stage: Plan
+# Uses -backend=false until GCP credentials are configured.
+# Once GCP SA key is set as CI/CD variable (GOOGLE_CREDENTIALS),
+# replace -backend=false with real init and add -out=plan.tfplan.
+# Runs on: develop (dev/rec), main (prd)
 # ---------------------------------------------------------------------------
 
 plan:dev:
-  extends: .terraform_base
+  extends: .terraform_plan
   stage: plan
   variables:
     ENVIRONMENT: dev
-  before_script:
-    - cd ${TF_ROOT}/${ENVIRONMENT}
-    - terraform init
   script:
-    - terraform plan -var-file=terraform.tfvars -out=plan.tfplan
-  artifacts:
-    paths:
-      - ${TF_ROOT}/${ENVIRONMENT}/plan.tfplan
-    expire_in: 1 day
+    - terraform plan -var-file=terraform.tfvars -input=false
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
 
 plan:rec:
-  extends: .terraform_base
+  extends: .terraform_plan
   stage: plan
   variables:
     ENVIRONMENT: rec
-  before_script:
-    - cd ${TF_ROOT}/${ENVIRONMENT}
-    - terraform init
   script:
-    - terraform plan -var-file=terraform.tfvars -out=plan.tfplan
-  artifacts:
-    paths:
-      - ${TF_ROOT}/${ENVIRONMENT}/plan.tfplan
-    expire_in: 1 day
+    - terraform plan -var-file=terraform.tfvars -input=false
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
 
 plan:prd:
-  extends: .terraform_base
+  extends: .terraform_plan
   stage: plan
   variables:
     ENVIRONMENT: prd
-  before_script:
-    - cd ${TF_ROOT}/${ENVIRONMENT}
-    - terraform init
   script:
-    - terraform plan -var-file=terraform.tfvars -out=plan.tfplan
-  artifacts:
-    paths:
-      - ${TF_ROOT}/${ENVIRONMENT}/plan.tfplan
-    expire_in: 1 day
+    - terraform plan -var-file=terraform.tfvars -input=false
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
 
 # ---------------------------------------------------------------------------
 # Stage: Apply (manual trigger only)
+# Disabled until GCP credentials are configured.
+# Uncomment when GOOGLE_CREDENTIALS CI/CD variable is set.
+# Runs on: develop (dev/rec), main (prd)
 # ---------------------------------------------------------------------------
 
-apply:dev:
-  extends: .terraform_base
-  stage: apply
-  variables:
-    ENVIRONMENT: dev
-  before_script:
-    - cd ${TF_ROOT}/${ENVIRONMENT}
-    - terraform init
-  script:
-    - terraform apply plan.tfplan
-  dependencies:
-    - plan:dev
-  rules:
-    - if: $CI_COMMIT_BRANCH == "develop"
-      when: manual
+# apply:dev:
+#   extends: .terraform_base
+#   stage: apply
+#   variables:
+#     ENVIRONMENT: dev
+#   before_script:
+#     - cd ${TF_ROOT}/${ENVIRONMENT}
+#     - terraform init
+#   script:
+#     - terraform apply -auto-approve -var-file=terraform.tfvars
+#   dependencies:
+#     - plan:dev
+#   rules:
+#     - if: $CI_COMMIT_BRANCH == "develop"
+#       when: manual
+#   environment:
+#     name: dev
 
-apply:rec:
-  extends: .terraform_base
-  stage: apply
-  variables:
-    ENVIRONMENT: rec
-  before_script:
-    - cd ${TF_ROOT}/${ENVIRONMENT}
-    - terraform init
-  script:
-    - terraform apply plan.tfplan
-  dependencies:
-    - plan:rec
-  rules:
-    - if: $CI_COMMIT_BRANCH == "develop"
-      when: manual
+# apply:rec:
+#   extends: .terraform_base
+#   stage: apply
+#   variables:
+#     ENVIRONMENT: rec
+#   before_script:
+#     - cd ${TF_ROOT}/${ENVIRONMENT}
+#     - terraform init
+#   script:
+#     - terraform apply -auto-approve -var-file=terraform.tfvars
+#   dependencies:
+#     - plan:rec
+#   rules:
+#     - if: $CI_COMMIT_BRANCH == "develop"
+#       when: manual
+#   environment:
+#     name: rec
 
-apply:prd:
-  extends: .terraform_base
-  stage: apply
-  variables:
-    ENVIRONMENT: prd
-  before_script:
-    - cd ${TF_ROOT}/${ENVIRONMENT}
-    - terraform init
-  script:
-    - terraform apply plan.tfplan
-  dependencies:
-    - plan:prd
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      when: manual
+# apply:prd:
+#   extends: .terraform_base
+#   stage: apply
+#   variables:
+#     ENVIRONMENT: prd
+#   before_script:
+#     - cd ${TF_ROOT}/${ENVIRONMENT}
+#     - terraform init
+#   script:
+#     - terraform apply -auto-approve -var-file=terraform.tfvars
+#   dependencies:
+#     - plan:prd
+#   rules:
+#     - if: $CI_COMMIT_BRANCH == "main"
+#       when: manual
+#   environment:
+#     name: prd
 
 # ---------------------------------------------------------------------------
 # Stage: Notify
@@ -198,7 +210,8 @@ notify:success:
   stage: notify
   image: alpine:latest
   script:
-    - echo "Terraform pipeline completed successfully for ${CI_COMMIT_BRANCH}"
+    - echo "Pipeline completed for branch ${CI_COMMIT_BRANCH} (${CI_COMMIT_SHORT_SHA})"
+    - echo "Triggered by ${CI_PIPELINE_SOURCE}"
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
