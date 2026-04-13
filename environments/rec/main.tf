@@ -27,3 +27,18 @@ module "project_apis" {
   project_id = var.project_id
   api_list   = var.api_list
 }
+
+# ---------------------------------------------------------------------------
+# Module: Networking
+# ---------------------------------------------------------------------------
+
+module "networking" {
+  source = "../../modules/networking"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = local.common_labels
+
+  depends_on = [module.project_apis]
+}
