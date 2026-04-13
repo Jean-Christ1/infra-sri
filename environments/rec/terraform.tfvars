@@ -3,9 +3,9 @@
 # Author: Armand Amoussou
 # -----------------------------------------------------------------------------
 
-project_id   = "manitou-sri-rec"
+project_id   = "man-prj-sri-np"
 region       = "europe-west1"
 environment  = "rec"
-organization = "mtu"
+organization = "man"
 project_name = "sri"
-team         = "data-platform"
+team         = "supply-chain"

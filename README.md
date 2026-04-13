@@ -1,103 +1,87 @@
 # infra-sri — Infrastructure as Code for Supplier Risk Intelligence
 
-**Author:** Armand Amoussou
-**IaC Tool:** Terraform | **Cloud:** Google Cloud Platform | **Status:** In Development
+**Author:** Armand Amoussou (GitLab: [Armand_isds2021](https://gitlab.com/Armand_isds2021))
+**IaC Tool:** Terraform | **Cloud:** Google Cloud Platform | **CI/CD:** GitLab CI/CD
 
 ---
 
 ## Overview
 
-This repository contains the Terraform code for provisioning and managing all Google Cloud Platform resources required by the **Supplier Risk Intelligence (SRI)** application. SRI is a multi-agent AI platform that monitors and scores supplier risk across 10 dimensions using real-time data collection, LLM-based analysis (Vertex AI / Gemini), and deterministic scoring.
+Terraform codebase for provisioning all GCP resources required by the **Supplier Risk Intelligence (SRI)** application. SRI is a multi-agent AI platform that monitors and scores supplier risk using Vertex AI (Gemini), Cloud Run, Cloud SQL, and automated batch processing.
 
-The infrastructure supports three isolated environments (development, acceptance testing, production) and follows Infrastructure as Code best practices: modular design, remote state, least-privilege security, and full reproducibility.
+The infrastructure supports three isolated environments and follows enterprise IaC best practices: modular design, remote state, least-privilege security, and full reproducibility.
 
-Requirements are defined in `CDC_Deploiement_Infra_GCP_SRI_Manitou.docx`.
+> Requirements specification: `CDC_Deploiement_Infra_GCP_SRI_Manitou.docx`
 
 ---
 
-## Architecture
+## GCP Projects
 
-### Module Catalog
+| Environment | Project ID        | Purpose                                    | Sizing              |
+|-------------|-------------------|--------------------------------------------|---------------------|
+| `dev`       | `man-prj-sri-np`  | Development and integration testing        | Minimal (f1-micro)  |
+| `rec`       | `man-prj-sri-np`  | Functional validation (Sourcing, Suppliers) | Production-equivalent |
+| `prd`       | `man-prj-sri-p`   | Daily production scoring (20 suppliers)    | Full target (HA)    |
 
-| Module | GCP Service(s) | Purpose | Priority |
-|--------|----------------|---------|----------|
-| `project-apis` | Service Usage API | Enable required GCP APIs | P0 |
-| `networking` | VPC, Subnets, VPC Access, Firewall | Network foundation and private connectivity | P0 |
-| `iam` | Service Accounts, IAM | Identity and access management | P0 |
-| `secrets` | Secret Manager | Centralized secrets (structure only, no values) | P0 |
-| `database` | Cloud SQL PostgreSQL | Transactional data storage | P0 |
-| `storage` | Cloud Storage (GCS) | Object storage (raw data, artifacts, log archive) | P0 |
-| `registry` | Artifact Registry | Docker container image registry | P0 |
-| `compute` | Cloud Run | Serverless application hosting | P0 |
-| `scheduler` | Cloud Scheduler | Daily batch trigger | P1 |
-| `logging` | Cloud Logging | Log routing, filtering, archival | P1 |
-| `monitoring` | Cloud Monitoring | Dashboards, alerts, notifications | P2 |
+---
+
+## Module Catalog
+
+| Module         | GCP Service(s)                          | Purpose                                  | Priority |
+|----------------|-----------------------------------------|------------------------------------------|----------|
+| `project-apis` | Service Usage API                      | Enable required GCP APIs                 | P0       |
+| `networking`   | VPC, Subnets, VPC Access, Firewall     | Network foundation, private connectivity | P0       |
+| `iam`          | Service Accounts, IAM                  | Identity and access management           | P0       |
+| `secrets`      | Secret Manager                         | Centralized credential storage           | P0       |
+| `database`     | Cloud SQL PostgreSQL 15                | Transactional data storage (private IP)  | P0       |
+| `storage`      | Cloud Storage (GCS)                    | Object storage (raw, artifacts, logs)    | P0       |
+| `registry`     | Artifact Registry                      | Docker container image registry          | P0       |
+| `compute`      | Cloud Run v2                           | Serverless application hosting           | P0       |
+| `scheduler`    | Cloud Scheduler                        | Daily batch trigger (OIDC auth)          | P1       |
+| `logging`      | Cloud Logging                          | Log routing, filtering, archival         | P1       |
+| `monitoring`   | Cloud Monitoring                       | Alert policies, notifications            | P2       |
 
 ### Provisioning Order
 
 ```
 1. project-apis     (no dependencies)
-2. networking        → depends on: project-apis
-3. iam               → depends on: project-apis
-4. secrets           → depends on: project-apis, iam
-5. database          → depends on: project-apis, networking, iam
-6. storage           → depends on: project-apis, iam
-7. registry          → depends on: project-apis, iam
-8. compute           → depends on: all above
-9. scheduler         → depends on: project-apis, iam, compute
-10. logging          → depends on: project-apis, storage
-11. monitoring       → depends on: project-apis
+2. networking        --> depends on: project-apis
+3. iam               --> depends on: project-apis
+4. secrets           --> depends on: iam
+5. database          --> depends on: networking, iam
+6. storage           --> depends on: project-apis
+7. registry          --> depends on: project-apis
+8. compute           --> depends on: all above
+9. scheduler         --> depends on: compute
+10. logging          --> depends on: storage
+11. monitoring       --> depends on: compute
 ```
-
-### Environments
-
-| Environment | Purpose | Sizing | Managed By |
-|------------|---------|--------|------------|
-| `dev` | Development and integration testing | Minimal | the development team |
-| `rec` | Functional validation (Sourcing, Suppliers) | Production-equivalent | the client |
-| `prd` | Daily production scoring (20 suppliers) | Full target | the client |
-
----
-
-## Prerequisites
-
-Before deploying, ensure:
-
-1. **GCP Project** created with billing enabled (provided by the client).
-2. **Terraform** >= 1.5.0 installed locally.
-3. **gcloud CLI** authenticated with appropriate permissions.
-4. **Git** for version control.
-5. **State backend** bootstrapped (see `docs/provisioning-runbook.md`).
-
-### Pending Client Decisions
-
-| Item | Owner | Status |
-|------|-------|--------|
-| GCP Project IDs per environment | the client (Data Platform) | Pending |
-| GCP region | the development team / the client joint decision | Pending |
-| Naming conventions (IAM, resources) | the client (Alexandre Marcy) | Pending |
-| VPC and IP ranges | the client (Data Platform) | Pending |
-| Azure DevOps access | the client (Alexandre Marcy) | Pending |
 
 ---
 
 ## Quick Start
 
 ```bash
-# Clone the repository
+# Clone
 git clone https://gitlab.com/llm-ai-agents-agentic-ai/infra-sri.git
 cd infra-sri
 
-# Initialize Terraform for dev environment
+# Authenticate
+gcloud auth login
+gcloud auth application-default login
+gcloud config set project man-prj-sri-np
+
+# Deploy dev environment
 cd environments/dev
 terraform init
+terraform plan -var-file=terraform.tfvars
+terraform apply -var-file=terraform.tfvars
 
-# Review the execution plan
-terraform plan -out=tfplan
-
-# Apply (after review)
-terraform apply tfplan
+# Teardown
+terraform destroy -var-file=terraform.tfvars
 ```
+
+> For the complete local deployment procedure, see [`docs/local-deployment-guide.md`](docs/local-deployment-guide.md).
 
 ---
 
@@ -105,7 +89,7 @@ terraform apply tfplan
 
 ```
 infra-sri/
-├── modules/                # Reusable Terraform modules
+├── modules/                # Reusable Terraform modules (1 per GCP service)
 │   ├── project-apis/       # GCP API activation
 │   ├── networking/         # VPC, subnets, connectors, firewall
 │   ├── iam/                # Service accounts and role bindings
@@ -116,43 +100,47 @@ infra-sri/
 │   ├── compute/            # Cloud Run service
 │   ├── scheduler/          # Cloud Scheduler job
 │   ├── logging/            # Log sinks and archival
-│   └── monitoring/         # Dashboards and alerts
+│   └── monitoring/         # Alert policies and notifications
 ├── environments/           # Per-environment configurations
-│   ├── dev/                # Development
-│   ├── rec/                # Acceptance testing (Recette)
-│   └── prd/                # Production
+│   ├── dev/                # Development (man-prj-sri-np)
+│   ├── rec/                # Acceptance testing (man-prj-sri-np)
+│   └── prd/                # Production (man-prj-sri-p)
 ├── docs/                   # Architecture and operational documentation
 ├── scripts/                # Helper scripts (validate, plan, apply, destroy)
-├── .claude/                # Claude Code configuration
-├── .prompte-pro/           # Step-by-step implementation prompts
-├── CDC_Deploiement_Infra_GCP_SRI_Manitou.docx  # Requirements specification
-├── CLAUDE.md               # Project conventions for Claude AI assistant
-└── README.md               # This file
+└── .gitlab-ci.yml          # CI/CD pipeline definition
 ```
+
+---
+
+## Labeling Convention
+
+All GCP resources are labeled following the Manitou standard:
+
+| Label          | Example Value      | Source                   |
+|----------------|--------------------|--------------------------|
+| `environment`  | `dev`, `rec`, `prd`| `var.environment`        |
+| `project`      | `sri`              | `var.project_name`       |
+| `team`         | `supply-chain`     | `var.team`               |
+| `managed_by`   | `terraform`        | Static                   |
+| `domain`       | `supply-chain`     | Manitou org standard     |
+| `owner`        | `b-prigent`        | Project owner            |
+| `region`       | `ew1`              | Manitou region code      |
+| `lifecycle`    | `dev`, `rec`, `prd`| `var.environment`        |
 
 ---
 
 ## Security
 
-This infrastructure enforces the following security measures:
-
-- **Private networking:** Cloud SQL uses private IP only, accessible via Serverless VPC Access connector. No public IP exposure on any data service.
-- **Vertex AI exclusive:** Only Vertex AI (Gemini) is authorized for LLM calls. No external LLM API access from production.
-- **Least-privilege IAM:** Dedicated service accounts per workload with minimal required roles. No Owner or Editor roles on any service account.
-- **Secrets management:** All credentials stored in Secret Manager. No secrets in Terraform code, state, or git history.
-- **Encryption:** Server-side encryption (GMEK) on all storage. CMEK available if required by the client.
-- **Audit logging:** Cloud Audit Logs enabled for all services with long-term archival.
-- **Terraform state:** Stored in encrypted, versioned GCS bucket with restricted access.
-
----
-
-## Operations
-
-Operational documentation is in the `docs/` directory:
-
-- `docs/provisioning-runbook.md` — Step-by-step deployment and teardown procedures.
-- `docs/architecture-overview.md` — Service diagrams, network topology, data flow.
-- `docs/troubleshooting-guide.md` — Common issues and resolutions.
+| Measure                    | Implementation                                                         |
+|----------------------------|------------------------------------------------------------------------|
+| Private networking         | Cloud SQL private IP only, VPC Access connector for Cloud Run          |
+| Vertex AI exclusive        | No external LLM APIs from production infrastructure                   |
+| Least-privilege IAM        | Dedicated SAs per workload, Owner/Editor roles blocked by validation   |
+| Secrets management         | All credentials in Secret Manager, zero secrets in code or git history |
+| Encryption                 | Server-side encryption (GMEK) on all storage                          |
+| Audit logging              | Cloud Audit Logs enabled, long-term archival to GCS                   |
+| Terraform state            | Encrypted, versioned GCS bucket with restricted access                |
+| API management             | All GCP APIs activated and tracked via Terraform                      |
 
 ---
 
@@ -160,29 +148,50 @@ Operational documentation is in the `docs/` directory:
 
 This project uses **GitFlow** branch management:
 
-```
-main          ← Production-ready, protected
-  └── develop ← Integration branch, always working
-        └── feature/<name> ← Working branches per module/task
-```
+| Branch               | Purpose                                  | Protection                    |
+|----------------------|------------------------------------------|-------------------------------|
+| `main`               | Production-ready code                   | No push, MR required, pipeline must pass |
+| `develop`            | Integration branch                      | No push, MR required, pipeline must pass |
+| `feature/<name>`     | Working branches per task               | No protection                 |
+| `fix/<name>`         | Bug fixes                               | No protection                 |
+| `hotfix/<name>`      | Critical fixes from main                | No protection                 |
 
-**Branch rules:**
-- `main` and `develop` are persistent branches, created at project initialization.
-- All work happens on `feature/<name>` branches created from `develop`.
-- Feature branches merge into `develop` via merge request after verification.
-- `develop` merges into `main` only after full integration validation.
-
-## Contributing
-
-1. Create a feature branch from `develop` (not `main`).
-2. Make changes following the conventions in `CLAUDE.md`.
-3. Run pre-commit checks: `terraform fmt -check -recursive` and `terraform validate`.
-4. Commit with descriptive English messages (imperative mood).
-5. Push feature branch and submit a merge request into `develop`.
-6. Changes to production environment require explicit approval before merging `develop` into `main`.
+**Merge order:** `feature/*` --> `develop` --> `main`. Never skip `develop`.
 
 ---
 
-## Authorship
+## CI/CD Pipeline
 
-This project is authored by **Armand Amoussou**. AI assistance (Claude) was used as a development tool under human supervision.
+| Stage      | Jobs                           | Trigger                     |
+|------------|--------------------------------|-----------------------------|
+| `validate` | fmt check, validate (dev/rec/prd) | MR, develop, main, feature/* |
+| `security` | gitleaks secret scan           | MR, develop, main, feature/* |
+| `plan`     | terraform plan (per env)       | develop (dev/rec), main (prd) |
+| `apply`    | terraform apply (manual)       | develop (dev/rec), main (prd) |
+| `notify`   | Pipeline status notification   | develop, main                |
+
+> `plan` and `apply` stages require `GOOGLE_CREDENTIALS` CI/CD variable (GCP service account key).
+
+---
+
+## Documentation
+
+| Document                                                          | Content                              |
+|-------------------------------------------------------------------|--------------------------------------|
+| [`docs/local-deployment-guide.md`](docs/local-deployment-guide.md)| Complete local deployment procedure  |
+| [`docs/architecture-overview.md`](docs/architecture-overview.md)  | Service diagrams, network topology   |
+| [`docs/provisioning-runbook.md`](docs/provisioning-runbook.md)    | Step-by-step deployment and teardown |
+| [`docs/state-backend-bootstrap.md`](docs/state-backend-bootstrap.md) | GCS state bucket creation        |
+| [`docs/troubleshooting-guide.md`](docs/troubleshooting-guide.md) | Common issues and resolutions        |
+| [`docs/git-workflow.md`](docs/git-workflow.md)                    | Branch strategy and commit rules     |
+
+---
+
+## Contributing
+
+1. Create a feature branch from `develop`: `git checkout -b feature/<name> develop`
+2. Follow conventions defined in `CLAUDE.md`.
+3. Run pre-commit checks: `terraform fmt -check -recursive && terraform validate`
+4. Commit with descriptive English messages (imperative mood).
+5. Push and submit a merge request into `develop`.
+6. Production changes require full integration validation before merging `develop` into `main`.
