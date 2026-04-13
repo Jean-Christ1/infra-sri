@@ -19,6 +19,12 @@ variable "notification_emails" {
   default     = []
 }
 
+variable "labels" {
+  description = "Labels to apply to monitoring resources (user_labels attribute)"
+  type        = map(string)
+  default     = {}
+}
+
 variable "alerts_enabled" {
   description = "Whether alert policies are enabled"
   type        = bool

@@ -48,8 +48,13 @@ variable "team" {
   default     = "supply-chain"
 }
 
+variable "owner" {
+  description = "Resource owner identifier from the organization directory (Manitou label)"
+  type        = string
+}
+
 variable "labels" {
-  description = "Common labels applied to all resources"
+  description = "Additional labels to merge with the standard set"
   type        = map(string)
   default     = {}
 }
