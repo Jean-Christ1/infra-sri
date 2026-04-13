@@ -42,3 +42,18 @@ module "networking" {
 
   depends_on = [module.project_apis]
 }
+
+# ---------------------------------------------------------------------------
+# Module: IAM
+# ---------------------------------------------------------------------------
+
+module "iam" {
+  source = "../../modules/iam"
+
+  project_id    = var.project_id
+  naming_prefix = local.naming_prefix
+
+  service_accounts = var.service_accounts
+
+  depends_on = [module.project_apis]
+}

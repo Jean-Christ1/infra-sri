@@ -54,6 +54,44 @@ variable "labels" {
   default     = {}
 }
 
+variable "service_accounts" {
+  description = "Map of service accounts to create with their roles"
+  type = map(object({
+    display_name = string
+    description  = string
+    roles        = list(string)
+  }))
+  default = {
+    app = {
+      display_name = "SRI Application Service Account"
+      description  = "Used by Cloud Run to access Cloud SQL, Secret Manager, Vertex AI"
+      roles = [
+        "roles/cloudsql.client",
+        "roles/secretmanager.secretAccessor",
+        "roles/aiplatform.user",
+        "roles/logging.logWriter",
+        "roles/storage.objectViewer",
+      ]
+    }
+    deploy = {
+      display_name = "SRI CI/CD Deployment Service Account"
+      description  = "Used by CI/CD pipeline to build and deploy containers"
+      roles = [
+        "roles/artifactregistry.writer",
+        "roles/run.admin",
+        "roles/iam.serviceAccountUser",
+      ]
+    }
+    scheduler = {
+      display_name = "SRI Cloud Scheduler Service Account"
+      description  = "Used by Cloud Scheduler to invoke Cloud Run"
+      roles = [
+        "roles/run.invoker",
+      ]
+    }
+  }
+}
+
 variable "api_list" {
   description = "List of GCP APIs to enable on the project"
   type        = list(string)
