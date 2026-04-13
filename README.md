@@ -11,7 +11,7 @@ This repository contains the Terraform code for provisioning and managing all Go
 
 The infrastructure supports three isolated environments (development, acceptance testing, production) and follows Infrastructure as Code best practices: modular design, remote state, least-privilege security, and full reproducibility.
 
-Requirements are defined in `CDC_Deploiement_Infra_GCP_SRI_the client.docx`.
+Requirements are defined in `CDC_Deploiement_Infra_GCP_SRI_Manitou.docx`.
 
 ---
 
@@ -125,7 +125,7 @@ infra-sri/
 ├── scripts/                # Helper scripts (validate, plan, apply, destroy)
 ├── .claude/                # Claude Code configuration
 ├── .prompte-pro/           # Step-by-step implementation prompts
-├── CDC_Deploiement_Infra_GCP_SRI_the client.docx  # Requirements specification
+├── CDC_Deploiement_Infra_GCP_SRI_Manitou.docx  # Requirements specification
 ├── CLAUDE.md               # Project conventions for Claude AI assistant
 └── README.md               # This file
 ```
