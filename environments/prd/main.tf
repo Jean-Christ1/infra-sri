@@ -57,3 +57,20 @@ module "iam" {
 
   depends_on = [module.project_apis]
 }
+
+# ---------------------------------------------------------------------------
+# Module: Secrets
+# ---------------------------------------------------------------------------
+
+module "secrets" {
+  source = "../../modules/secrets"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = local.common_labels
+
+  app_service_account_email = module.iam.service_account_emails["app"]
+
+  depends_on = [module.iam]
+}
