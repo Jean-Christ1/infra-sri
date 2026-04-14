@@ -59,7 +59,6 @@ module "networking" {
   project_id    = var.project_id
   region        = var.region
   naming_prefix = local.naming_prefix
-  labels        = module.labels.standard
 
   shared_vpc_host_project_id = var.shared_vpc_host_project_id
   shared_vpc_name            = var.shared_vpc_name

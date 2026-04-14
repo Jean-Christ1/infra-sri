@@ -55,8 +55,3 @@ variable "connector_max_instances" {
   default     = 3
 }
 
-variable "labels" {
-  description = "Labels to apply to networking resources (informational)"
-  type        = map(string)
-  default     = {}
-}

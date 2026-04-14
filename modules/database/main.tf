@@ -29,6 +29,7 @@ resource "google_sql_database_instance" "main" {
     ip_configuration {
       ipv4_enabled    = false
       private_network = var.vpc_self_link
+      ssl_mode        = "ENCRYPTED_ONLY"
     }
 
     backup_configuration {
