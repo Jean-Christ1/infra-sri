@@ -4,15 +4,15 @@
 # -----------------------------------------------------------------------------
 
 output "service_account_emails" {
-  description = "Map of service account keys to their email addresses"
+  description = "Map of SA keys to email addresses (passthrough from admin-provisioned SAs)"
   value = {
-    for key, sa in google_service_account.service_accounts : key => sa.email
+    for key, sa in data.google_service_account.service_accounts : key => sa.email
   }
 }
 
-output "service_account_ids" {
-  description = "Map of service account keys to their unique IDs"
+output "service_account_names" {
+  description = "Map of SA keys to fully-qualified resource names (projects/.../serviceAccounts/...)"
   value = {
-    for key, sa in google_service_account.service_accounts : key => sa.id
+    for key, sa in data.google_service_account.service_accounts : key => sa.name
   }
 }

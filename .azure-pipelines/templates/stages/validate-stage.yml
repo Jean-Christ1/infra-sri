@@ -1,0 +1,15 @@
+# Validate stage: fmt + per-environment terraform validate.
+stages:
+  - stage: Validate
+    displayName: "Validate"
+    jobs:
+      - template: ../jobs/terraform-fmt-job.yml
+      - template: ../jobs/terraform-validate-job.yml
+        parameters:
+          environment: dev
+      - template: ../jobs/terraform-validate-job.yml
+        parameters:
+          environment: rec
+      - template: ../jobs/terraform-validate-job.yml
+        parameters:
+          environment: prd

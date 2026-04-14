@@ -33,7 +33,23 @@ module "project_apis" {
 }
 
 # ---------------------------------------------------------------------------
-# Module: Networking
+# Module: IAM (references admin-provisioned SAs only)
+# ---------------------------------------------------------------------------
+
+module "iam" {
+  source = "../../modules/iam"
+
+  project_id = var.project_id
+  service_account_emails = {
+    runtime = var.runtime_sa_email
+    cicd    = var.cicd_sa_email
+  }
+
+  depends_on = [module.project_apis]
+}
+
+# ---------------------------------------------------------------------------
+# Module: Networking (consumes Shared VPC from admin's host project)
 # ---------------------------------------------------------------------------
 
 module "networking" {
@@ -44,54 +60,16 @@ module "networking" {
   naming_prefix = local.naming_prefix
   labels        = module.labels.standard
 
-  depends_on = [module.project_apis]
-}
-
-# ---------------------------------------------------------------------------
-# Module: IAM
-# Service accounts + project-level roles (only those that cannot be
-# granted at resource level: cloudsql.client, aiplatform.user,
-# logging.logWriter). Resource-level roles are in each module below.
-# ---------------------------------------------------------------------------
-
-module "iam" {
-  source = "../../modules/iam"
-
-  project_id    = var.project_id
-  naming_prefix = local.naming_prefix
-
-  service_accounts = var.service_accounts
-
-  deploy_impersonation = {
-    deploy_as_app = {
-      actor_sa_key  = "deploy"
-      target_sa_key = "app"
-    }
-  }
+  shared_vpc_host_project_id = var.shared_vpc_host_project_id
+  shared_vpc_name            = var.shared_vpc_name
+  shared_subnet_name         = var.shared_subnet_name
+  connector_cidr             = var.connector_cidr
 
   depends_on = [module.project_apis]
 }
 
 # ---------------------------------------------------------------------------
-# Module: Secrets
-# (already grants secretmanager.secretAccessor at resource level)
-# ---------------------------------------------------------------------------
-
-module "secrets" {
-  source = "../../modules/secrets"
-
-  project_id    = var.project_id
-  region        = var.region
-  naming_prefix = local.naming_prefix
-  labels        = module.labels.standard
-
-  app_service_account_email = module.iam.service_account_emails["app"]
-
-  depends_on = [module.iam]
-}
-
-# ---------------------------------------------------------------------------
-# Module: Database
+# Module: Database (Cloud SQL + random password)
 # ---------------------------------------------------------------------------
 
 module "database" {
@@ -103,15 +81,39 @@ module "database" {
   labels        = module.labels.user_labels
 
   vpc_self_link       = module.networking.vpc_self_link
+  db_user             = var.db_user
   tier                = "db-f1-micro"
   deletion_protection = false
 
-  depends_on = [module.networking, module.iam]
+  depends_on = [module.networking]
+}
+
+# ---------------------------------------------------------------------------
+# Module: Secrets (secret shells + initial versions from database)
+# ---------------------------------------------------------------------------
+
+module "secrets" {
+  source = "../../modules/secrets"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = module.labels.standard
+
+  app_service_account_email = module.iam.service_account_emails["runtime"]
+
+  secret_values = {
+    "db-host"     = module.database.private_ip_address
+    "db-user"     = module.database.db_user
+    "db-password" = module.database.db_password
+    "db-name"     = module.database.database_name
+  }
+
+  depends_on = [module.iam, module.database]
 }
 
 # ---------------------------------------------------------------------------
 # Module: Storage
-# Grants storage.objectViewer to the app SA at bucket level
 # ---------------------------------------------------------------------------
 
 module "storage" {
@@ -124,7 +126,7 @@ module "storage" {
   force_destroy = true
 
   viewer_service_account_emails = {
-    app = module.iam.service_account_emails["app"]
+    runtime = module.iam.service_account_emails["runtime"]
   }
 
   depends_on = [module.project_apis]
@@ -132,7 +134,6 @@ module "storage" {
 
 # ---------------------------------------------------------------------------
 # Module: Registry
-# Grants artifactregistry.writer to the deploy SA at repository level
 # ---------------------------------------------------------------------------
 
 module "registry" {
@@ -144,15 +145,14 @@ module "registry" {
   labels        = module.labels.standard
 
   writer_service_account_emails = {
-    deploy = module.iam.service_account_emails["deploy"]
+    cicd = module.iam.service_account_emails["cicd"]
   }
 
   depends_on = [module.project_apis]
 }
 
 # ---------------------------------------------------------------------------
-# Module: Compute (Cloud Run)
-# Grants run.invoker to scheduler SA, run.admin to deploy SA
+# Module: Compute (Cloud Run) — runtime SA + secret env vars wired in
 # ---------------------------------------------------------------------------
 
 module "compute" {
@@ -163,18 +163,53 @@ module "compute" {
   naming_prefix = local.naming_prefix
   labels        = module.labels.standard
 
-  service_account_email = module.iam.service_account_emails["app"]
+  service_account_email = module.iam.service_account_emails["runtime"]
   vpc_connector_id      = module.networking.connector_id
   cpu                   = "1"
   memory                = "512Mi"
   timeout_seconds       = 300
 
+  environment_variables = {
+    GCP_PROJECT_ID     = var.project_id
+    VERTEX_AI_PROJECT  = var.project_id
+    VERTEX_AI_LOCATION = var.region
+    VERTEX_AI_MODEL    = "gemini-2.0-flash"
+    DB_PORT            = "5432"
+    DB_NAME            = var.db_name
+    LLM_PROVIDER       = "vertex_ai"
+    ENVIRONMENT        = var.environment
+    LOG_LEVEL          = "DEBUG"
+  }
+
+  secret_environment_variables = {
+    DB_HOST = {
+      secret_id = module.secrets.secret_ids["db-host"]
+      version   = "latest"
+    }
+    DB_USER = {
+      secret_id = module.secrets.secret_ids["db-user"]
+      version   = "latest"
+    }
+    DB_PASSWORD = {
+      secret_id = module.secrets.secret_ids["db-password"]
+      version   = "latest"
+    }
+    APP_SECRET_KEY = {
+      secret_id = module.secrets.secret_ids["app-secret-key"]
+      version   = "latest"
+    }
+    NEWS_API_KEY = {
+      secret_id = module.secrets.secret_ids["news-api-key"]
+      version   = "latest"
+    }
+  }
+
   invoker_service_account_emails = {
-    scheduler = module.iam.service_account_emails["scheduler"]
+    scheduler = module.iam.service_account_emails["runtime"]
   }
 
   admin_service_account_emails = {
-    deploy = module.iam.service_account_emails["deploy"]
+    cicd = module.iam.service_account_emails["cicd"]
   }
 
   depends_on = [
@@ -199,7 +234,7 @@ module "scheduler" {
   naming_prefix = local.naming_prefix
 
   target_uri                      = module.compute.service_uri
-  scheduler_service_account_email = module.iam.service_account_emails["scheduler"]
+  scheduler_service_account_email = module.iam.service_account_emails["runtime"]
 
   depends_on = [module.compute]
 }

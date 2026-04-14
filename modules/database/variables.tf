@@ -82,13 +82,6 @@ variable "db_user" {
   default     = "sri_app"
 }
 
-variable "db_password" {
-  description = "Database application user password (should come from Secret Manager)"
-  type        = string
-  sensitive   = true
-  default     = "CHANGE_ME_VIA_SECRET_MANAGER"
-}
-
 variable "labels" {
   description = "Labels to apply to database resources"
   type        = map(string)

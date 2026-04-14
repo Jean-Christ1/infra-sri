@@ -1,0 +1,11 @@
+# Terraform init against the GCS backend for the given environment.
+parameters:
+  - name: environment
+    type: string
+
+steps:
+  - bash: |
+      set -euo pipefail
+      cd environments/${{ parameters.environment }}
+      terraform init -input=false -backend-config="bucket=$(stateBucket)"
+    displayName: "Terraform init — ${{ parameters.environment }}"

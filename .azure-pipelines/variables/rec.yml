@@ -1,0 +1,14 @@
+# Non-prod project variables — used by the "rec" environment
+variables:
+  - name: projectId
+    value: "man-prj-sri-np"
+  - name: environment
+    value: "rec"
+  - name: stateBucket
+    value: "man-sri-np-tfstate"
+  - name: azureServiceConnection
+    value: "sa-man-np-sri-cicd"
+  - name: gcpServiceAccount
+    value: "sa-man-np-ado-devops@man-prj-sri-np.iam.gserviceaccount.com"
+  - name: gcpWifProvider
+    value: "projects/<NP_PROJECT_NUMBER>/locations/global/workloadIdentityPools/man-np-ado-pool/providers/man-np-ado-rw"

@@ -1,6 +1,13 @@
 # IAM Module
 
-Creates service accounts with least-privilege IAM role bindings for the SRI project. Uses `google_project_iam_member` (additive) exclusively — never `google_project_iam_binding`.
+## Purpose
+Reference Service Accounts provisioned by the Manitou platform admin. This module
+does NOT create Service Accounts and does NOT bind project-level roles. Both
+are the admin's responsibility.
+
+Resource-level bindings (e.g. `roles/storage.objectViewer` on a bucket,
+`roles/run.invoker` on a Cloud Run service) are granted inside the downstream
+modules that own the target resource.
 
 ## Usage
 
@@ -8,52 +15,33 @@ Creates service accounts with least-privilege IAM role bindings for the SRI proj
 module "iam" {
   source = "../../modules/iam"
 
-  project_id    = var.project_id
-  naming_prefix = local.naming_prefix
-
-  service_accounts = {
-    app = {
-      display_name = "SRI Application Service Account"
-      description  = "Used by Cloud Run to access Cloud SQL, Secret Manager, Vertex AI"
-      roles = [
-        "roles/cloudsql.client",
-        "roles/secretmanager.secretAccessor",
-        "roles/aiplatform.user",
-        "roles/logging.logWriter",
-        "roles/storage.objectViewer",
-      ]
-    }
-    deploy = {
-      display_name = "SRI CI/CD Deployment Service Account"
-      description  = "Used by CI/CD pipeline to build and deploy containers"
-      roles = [
-        "roles/artifactregistry.writer",
-        "roles/run.admin",
-        "roles/iam.serviceAccountUser",
-      ]
-    }
-    scheduler = {
-      display_name = "SRI Cloud Scheduler Service Account"
-      description  = "Used by Cloud Scheduler to invoke Cloud Run"
-      roles = [
-        "roles/run.invoker",
-      ]
-    }
+  project_id = var.project_id
+  service_account_emails = {
+    runtime = var.runtime_sa_email
+    cicd    = var.cicd_sa_email
   }
 }
 ```
 
-## Variables
+## Inputs
 
-| Name              | Description                                        | Type                | Required |
-|-------------------|----------------------------------------------------|---------------------|----------|
-| project_id        | GCP project ID                                     | string              | yes      |
-| naming_prefix     | Prefix for resource naming                         | string              | yes      |
-| service_accounts  | Map of service accounts with roles                 | map(object)         | yes      |
+| Name | Type | Description |
+|------|------|-------------|
+| `project_id` | `string` | GCP project ID hosting the SAs |
+| `service_account_emails` | `map(string)` | Logical key to SA email address |
 
 ## Outputs
 
-| Name                    | Description                                   |
-|-------------------------|-----------------------------------------------|
-| service_account_emails  | Map of SA keys to their email addresses       |
-| service_account_ids     | Map of SA keys to their unique IDs            |
+| Name | Description |
+|------|-------------|
+| `service_account_emails` | Map of SA keys to email addresses |
+| `service_account_names` | Map of SA keys to fully-qualified resource names |
+
+## Design Notes
+- Uses `data "google_service_account"` to fail fast if an expected SA does not
+  exist in the target project.
+- Project-level IAM is intentionally out of scope. If a role is missing for
+  deployment, request it from the Manitou platform admin.
+
+## Author
+Armand Amoussou (GitLab: `Armand_isds2021`)

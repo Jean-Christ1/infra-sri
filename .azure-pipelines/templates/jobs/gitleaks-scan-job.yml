@@ -1,0 +1,15 @@
+# Scan the repository for committed secrets using gitleaks.
+jobs:
+  - job: gitleaks
+    displayName: "gitleaks — secret scan"
+    pool:
+      vmImage: $(vmImage)
+    steps:
+      - bash: |
+          set -euo pipefail
+          GITLEAKS_VERSION="8.18.0"
+          curl -sSLo gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf gitleaks.tar.gz
+          ./gitleaks detect --source . --verbose --redact
+        displayName: "gitleaks detect"

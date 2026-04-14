@@ -22,3 +22,14 @@ output "database_name" {
   description = "Name of the application database"
   value       = google_sql_database.app.name
 }
+
+output "db_user" {
+  description = "Name of the application database user"
+  value       = google_sql_user.app.name
+}
+
+output "db_password" {
+  description = "Randomly generated password for the application database user"
+  value       = random_password.db_password.result
+  sensitive   = true
+}

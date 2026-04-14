@@ -7,10 +7,6 @@ locals {
   naming_prefix = "${var.organization}-${var.project_name}-${var.environment}"
 }
 
-# ---------------------------------------------------------------------------
-# Module: Labels
-# ---------------------------------------------------------------------------
-
 module "labels" {
   source = "../../modules/labels"
 
@@ -21,10 +17,6 @@ module "labels" {
   region       = var.region
 }
 
-# ---------------------------------------------------------------------------
-# Module: API Activation
-# ---------------------------------------------------------------------------
-
 module "project_apis" {
   source = "../../modules/project-apis"
 
@@ -32,9 +24,17 @@ module "project_apis" {
   api_list   = var.api_list
 }
 
-# ---------------------------------------------------------------------------
-# Module: Networking
-# ---------------------------------------------------------------------------
+module "iam" {
+  source = "../../modules/iam"
+
+  project_id = var.project_id
+  service_account_emails = {
+    runtime = var.runtime_sa_email
+    cicd    = var.cicd_sa_email
+  }
+
+  depends_on = [module.project_apis]
+}
 
 module "networking" {
   source = "../../modules/networking"
@@ -44,51 +44,13 @@ module "networking" {
   naming_prefix = local.naming_prefix
   labels        = module.labels.standard
 
-  depends_on = [module.project_apis]
-}
-
-# ---------------------------------------------------------------------------
-# Module: IAM
-# ---------------------------------------------------------------------------
-
-module "iam" {
-  source = "../../modules/iam"
-
-  project_id    = var.project_id
-  naming_prefix = local.naming_prefix
-
-  service_accounts = var.service_accounts
-
-  deploy_impersonation = {
-    deploy_as_app = {
-      actor_sa_key  = "deploy"
-      target_sa_key = "app"
-    }
-  }
+  shared_vpc_host_project_id = var.shared_vpc_host_project_id
+  shared_vpc_name            = var.shared_vpc_name
+  shared_subnet_name         = var.shared_subnet_name
+  connector_cidr             = var.connector_cidr
 
   depends_on = [module.project_apis]
 }
-
-# ---------------------------------------------------------------------------
-# Module: Secrets
-# ---------------------------------------------------------------------------
-
-module "secrets" {
-  source = "../../modules/secrets"
-
-  project_id    = var.project_id
-  region        = var.region
-  naming_prefix = local.naming_prefix
-  labels        = module.labels.standard
-
-  app_service_account_email = module.iam.service_account_emails["app"]
-
-  depends_on = [module.iam]
-}
-
-# ---------------------------------------------------------------------------
-# Module: Database
-# ---------------------------------------------------------------------------
 
 module "database" {
   source = "../../modules/database"
@@ -99,17 +61,34 @@ module "database" {
   labels        = module.labels.user_labels
 
   vpc_self_link          = module.networking.vpc_self_link
+  db_user                = var.db_user
   tier                   = "db-custom-2-7680"
   availability_type      = "REGIONAL"
   deletion_protection    = true
   point_in_time_recovery = true
 
-  depends_on = [module.networking, module.iam]
+  depends_on = [module.networking]
 }
 
-# ---------------------------------------------------------------------------
-# Module: Storage
-# ---------------------------------------------------------------------------
+module "secrets" {
+  source = "../../modules/secrets"
+
+  project_id    = var.project_id
+  region        = var.region
+  naming_prefix = local.naming_prefix
+  labels        = module.labels.standard
+
+  app_service_account_email = module.iam.service_account_emails["runtime"]
+
+  secret_values = {
+    "db-host"     = module.database.private_ip_address
+    "db-user"     = module.database.db_user
+    "db-password" = module.database.db_password
+    "db-name"     = module.database.database_name
+  }
+
+  depends_on = [module.iam, module.database]
+}
 
 module "storage" {
   source = "../../modules/storage"
@@ -120,15 +99,11 @@ module "storage" {
   labels        = module.labels.standard
 
   viewer_service_account_emails = {
-    app = module.iam.service_account_emails["app"]
+    runtime = module.iam.service_account_emails["runtime"]
   }
 
   depends_on = [module.project_apis]
 }
-
-# ---------------------------------------------------------------------------
-# Module: Registry
-# ---------------------------------------------------------------------------
 
 module "registry" {
   source = "../../modules/registry"
@@ -139,15 +114,11 @@ module "registry" {
   labels        = module.labels.standard
 
   writer_service_account_emails = {
-    deploy = module.iam.service_account_emails["deploy"]
+    cicd = module.iam.service_account_emails["cicd"]
   }
 
   depends_on = [module.project_apis]
 }
-
-# ---------------------------------------------------------------------------
-# Module: Compute (Cloud Run)
-# ---------------------------------------------------------------------------
 
 module "compute" {
   source = "../../modules/compute"
@@ -157,18 +128,53 @@ module "compute" {
   naming_prefix = local.naming_prefix
   labels        = module.labels.standard
 
-  service_account_email = module.iam.service_account_emails["app"]
+  service_account_email = module.iam.service_account_emails["runtime"]
   vpc_connector_id      = module.networking.connector_id
   cpu                   = "2"
   memory                = "2Gi"
   timeout_seconds       = 900
 
+  environment_variables = {
+    GCP_PROJECT_ID     = var.project_id
+    VERTEX_AI_PROJECT  = var.project_id
+    VERTEX_AI_LOCATION = var.region
+    VERTEX_AI_MODEL    = "gemini-2.0-flash"
+    DB_PORT            = "5432"
+    DB_NAME            = var.db_name
+    LLM_PROVIDER       = "vertex_ai"
+    ENVIRONMENT        = var.environment
+    LOG_LEVEL          = "INFO"
+  }
+
+  secret_environment_variables = {
+    DB_HOST = {
+      secret_id = module.secrets.secret_ids["db-host"]
+      version   = "latest"
+    }
+    DB_USER = {
+      secret_id = module.secrets.secret_ids["db-user"]
+      version   = "latest"
+    }
+    DB_PASSWORD = {
+      secret_id = module.secrets.secret_ids["db-password"]
+      version   = "latest"
+    }
+    APP_SECRET_KEY = {
+      secret_id = module.secrets.secret_ids["app-secret-key"]
+      version   = "latest"
+    }
+    NEWS_API_KEY = {
+      secret_id = module.secrets.secret_ids["news-api-key"]
+      version   = "latest"
+    }
+  }
+
   invoker_service_account_emails = {
-    scheduler = module.iam.service_account_emails["scheduler"]
+    scheduler = module.iam.service_account_emails["runtime"]
   }
 
   admin_service_account_emails = {
-    deploy = module.iam.service_account_emails["deploy"]
+    cicd = module.iam.service_account_emails["cicd"]
   }
 
   depends_on = [
@@ -181,10 +187,6 @@ module "compute" {
   ]
 }
 
-# ---------------------------------------------------------------------------
-# Module: Scheduler
-# ---------------------------------------------------------------------------
-
 module "scheduler" {
   source = "../../modules/scheduler"
 
@@ -193,14 +195,10 @@ module "scheduler" {
   naming_prefix = local.naming_prefix
 
   target_uri                      = module.compute.service_uri
-  scheduler_service_account_email = module.iam.service_account_emails["scheduler"]
+  scheduler_service_account_email = module.iam.service_account_emails["runtime"]
 
   depends_on = [module.compute]
 }
-
-# ---------------------------------------------------------------------------
-# Module: Logging
-# ---------------------------------------------------------------------------
 
 module "logging" {
   source = "../../modules/logging"
@@ -211,10 +209,6 @@ module "logging" {
 
   depends_on = [module.storage]
 }
-
-# ---------------------------------------------------------------------------
-# Module: Monitoring
-# ---------------------------------------------------------------------------
 
 module "monitoring" {
   source = "../../modules/monitoring"

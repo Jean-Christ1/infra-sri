@@ -1,0 +1,21 @@
+# Plan stage — gated by branch: dev/rec on develop, prd on main.
+parameters:
+  - name: environment
+    type: string
+
+stages:
+  - stage: Plan_${{ parameters.environment }}
+    displayName: "Plan ${{ parameters.environment }}"
+    dependsOn: Security
+    condition: |
+      and(
+        succeeded(),
+        or(
+          and(in('${{ parameters.environment }}', 'dev', 'rec'), eq(variables['Build.SourceBranch'], 'refs/heads/develop')),
+          and(eq('${{ parameters.environment }}', 'prd'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+        )
+      )
+    jobs:
+      - template: ../jobs/terraform-plan-job.yml
+        parameters:
+          environment: ${{ parameters.environment }}

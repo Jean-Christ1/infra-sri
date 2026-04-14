@@ -1,0 +1,44 @@
+# terraform fmt + per-environment validate (no backend needed).
+
+.terraform-validate-template:
+  stage: validate
+  before_script:
+    - cd ${TF_ROOT}/${ENVIRONMENT}
+    - terraform init -backend=false -input=false
+  script:
+    - terraform validate
+
+validate:fmt:
+  stage: validate
+  script:
+    - terraform fmt -check -recursive
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^(develop|main|feature\/.*|fix\/.*|hotfix\/.*)$/
+
+validate:dev:
+  extends: .terraform-validate-template
+  variables:
+    ENVIRONMENT: dev
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^(develop|feature\/.*|fix\/.*)$/
+
+validate:rec:
+  extends: .terraform-validate-template
+  variables:
+    ENVIRONMENT: rec
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^(develop|feature\/.*|fix\/.*)$/
+
+validate:prd:
+  extends: .terraform-validate-template
+  variables:
+    ENVIRONMENT: prd
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - environments/prd/**/*
+        - modules/**/*
+    - if: $CI_COMMIT_BRANCH == "main"

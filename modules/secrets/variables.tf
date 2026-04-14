@@ -31,6 +31,17 @@ variable "secrets" {
   }
 }
 
+variable "secret_values" {
+  description = <<EOT
+Map of secret keys (must match keys in var.secrets) to their initial values.
+Secrets whose keys are not present in this map are created empty and must be
+seeded out-of-band (e.g. external API keys managed by the SRI team).
+EOT
+  type        = map(string)
+  sensitive   = true
+  default     = {}
+}
+
 variable "app_service_account_email" {
   description = "Email of the application service account that needs secret access"
   type        = string

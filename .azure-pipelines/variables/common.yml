@@ -1,0 +1,8 @@
+# Shared variables for all stages
+variables:
+  - name: terraformVersion
+    value: "1.9.0"
+  - name: gcpRegion
+    value: "europe-west1"
+  - name: vmImage
+    value: "ubuntu-latest"

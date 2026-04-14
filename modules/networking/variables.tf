@@ -4,7 +4,7 @@
 # -----------------------------------------------------------------------------
 
 variable "project_id" {
-  description = "GCP project ID"
+  description = "GCP project ID of the service project (where the connector is created)"
   type        = string
 }
 
@@ -14,43 +14,28 @@ variable "region" {
 }
 
 variable "naming_prefix" {
-  description = "Prefix for resource naming (e.g., mtu-sri-dev)"
+  description = "Prefix for resource naming (e.g., man-sri-dev)"
   type        = string
 }
 
-variable "create_vpc" {
-  description = "Whether to create a new VPC or use an existing one"
-  type        = bool
-  default     = true
+variable "shared_vpc_host_project_id" {
+  description = "GCP project ID of the Shared VPC host (managed by admin)"
+  type        = string
 }
 
-variable "existing_vpc_self_link" {
-  description = "Self link of existing VPC (required if create_vpc is false)"
+variable "shared_vpc_name" {
+  description = "Name of the Shared VPC network in the host project"
   type        = string
-  default     = ""
 }
 
-variable "existing_vpc_name" {
-  description = "Name of existing VPC (required if create_vpc is false)"
+variable "shared_subnet_name" {
+  description = "Name of the Shared VPC subnet consumed by this service project"
   type        = string
-  default     = ""
-}
-
-variable "subnet_cidr" {
-  description = "CIDR range for the SRI subnet"
-  type        = string
-  default     = "10.0.1.0/24"
-
-  validation {
-    condition     = can(cidrhost(var.subnet_cidr, 0))
-    error_message = "Must be a valid CIDR notation."
-  }
 }
 
 variable "connector_cidr" {
-  description = "CIDR range for the Serverless VPC Access connector (must be /28)"
+  description = "CIDR range for the Serverless VPC Access connector (must be /28, coordinated with admin)"
   type        = string
-  default     = "10.8.0.0/28"
 
   validation {
     condition     = can(cidrhost(var.connector_cidr, 0))
@@ -71,7 +56,7 @@ variable "connector_max_instances" {
 }
 
 variable "labels" {
-  description = "Labels to apply to networking resources"
+  description = "Labels to apply to networking resources (informational)"
   type        = map(string)
   default     = {}
 }

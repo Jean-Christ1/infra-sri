@@ -5,7 +5,7 @@
 
 terraform {
   backend "gcs" {
-    bucket = "man-sri-prd-tfstate"
-    prefix = "terraform/state"
+    bucket = "man-sri-p-tfstate"
+    prefix = "terraform/state/prd"
   }
 }

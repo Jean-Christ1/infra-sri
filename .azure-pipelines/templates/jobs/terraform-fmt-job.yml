@@ -1,0 +1,10 @@
+# Check terraform fmt across the entire repo.
+jobs:
+  - job: terraform_fmt
+    displayName: "terraform fmt -check"
+    pool:
+      vmImage: $(vmImage)
+    steps:
+      - template: ../steps/terraform-setup.yml
+      - bash: terraform fmt -check -recursive
+        displayName: "terraform fmt -check -recursive"

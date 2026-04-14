@@ -1,0 +1,14 @@
+# Apply stage — gated by its own Azure DevOps Environment (manual approvals).
+parameters:
+  - name: environment
+    type: string
+
+stages:
+  - stage: Apply_${{ parameters.environment }}
+    displayName: "Apply ${{ parameters.environment }}"
+    dependsOn: Plan_${{ parameters.environment }}
+    condition: succeeded()
+    jobs:
+      - template: ../jobs/terraform-apply-job.yml
+        parameters:
+          environment: ${{ parameters.environment }}

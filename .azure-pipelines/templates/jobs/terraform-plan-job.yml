@@ -1,0 +1,33 @@
+# Run terraform plan against the target environment and publish the plan
+# file as a pipeline artifact so the apply stage can consume it.
+parameters:
+  - name: environment
+    type: string
+
+jobs:
+  - job: terraform_plan_${{ parameters.environment }}
+    displayName: "terraform plan — ${{ parameters.environment }}"
+    pool:
+      vmImage: $(vmImage)
+    variables:
+      - template: ../../variables/${{ parameters.environment }}.yml
+    steps:
+      - template: ../steps/gcp-wif-auth.yml
+        parameters:
+          azureServiceConnection: $(azureServiceConnection)
+          gcpServiceAccount: $(gcpServiceAccount)
+          gcpWifProvider: $(gcpWifProvider)
+      - template: ../steps/terraform-setup.yml
+      - template: ../steps/terraform-init.yml
+        parameters:
+          environment: ${{ parameters.environment }}
+      - bash: |
+          set -euo pipefail
+          cd environments/${{ parameters.environment }}
+          terraform plan -input=false -out=plan.tfplan
+        displayName: "plan ${{ parameters.environment }}"
+      - task: PublishPipelineArtifact@1
+        displayName: "Publish plan artifact"
+        inputs:
+          targetPath: environments/${{ parameters.environment }}/plan.tfplan
+          artifact: "plan-${{ parameters.environment }}"

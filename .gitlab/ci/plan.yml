@@ -1,0 +1,35 @@
+# Plan jobs — require GOOGLE_CREDENTIALS (or OIDC via workload identity
+# federation) to be configured at the project or group level in GitLab.
+
+.terraform-plan-template:
+  stage: plan
+  before_script:
+    - cd ${TF_ROOT}/${ENVIRONMENT}
+    - terraform init -input=false
+  script:
+    - terraform plan -input=false -out=plan.tfplan
+  artifacts:
+    paths:
+      - ${TF_ROOT}/${ENVIRONMENT}/plan.tfplan
+    expire_in: 1 day
+
+plan:dev:
+  extends: .terraform-plan-template
+  variables:
+    ENVIRONMENT: dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+plan:rec:
+  extends: .terraform-plan-template
+  variables:
+    ENVIRONMENT: rec
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+plan:prd:
+  extends: .terraform-plan-template
+  variables:
+    ENVIRONMENT: prd
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"

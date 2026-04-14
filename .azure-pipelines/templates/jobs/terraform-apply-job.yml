@@ -1,0 +1,37 @@
+# Apply the plan produced by the plan stage. Uses an Azure DevOps
+# Environment for gated approvals (configure reviewers per environment
+# in Azure DevOps: Environments > gcp-<env> > Approvals).
+parameters:
+  - name: environment
+    type: string
+
+jobs:
+  - deployment: terraform_apply_${{ parameters.environment }}
+    displayName: "terraform apply — ${{ parameters.environment }}"
+    pool:
+      vmImage: $(vmImage)
+    environment: "gcp-${{ parameters.environment }}"
+    variables:
+      - template: ../../variables/${{ parameters.environment }}.yml
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+            - checkout: self
+            - template: ../steps/gcp-wif-auth.yml
+              parameters:
+                azureServiceConnection: $(azureServiceConnection)
+                gcpServiceAccount: $(gcpServiceAccount)
+                gcpWifProvider: $(gcpWifProvider)
+            - template: ../steps/terraform-setup.yml
+            - template: ../steps/terraform-init.yml
+              parameters:
+                environment: ${{ parameters.environment }}
+            - download: current
+              artifact: "plan-${{ parameters.environment }}"
+            - bash: |
+                set -euo pipefail
+                cd environments/${{ parameters.environment }}
+                cp $(Pipeline.Workspace)/plan-${{ parameters.environment }}/plan.tfplan ./
+                terraform apply -input=false plan.tfplan
+              displayName: "apply ${{ parameters.environment }}"

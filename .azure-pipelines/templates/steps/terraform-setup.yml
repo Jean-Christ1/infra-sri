@@ -1,0 +1,6 @@
+# Install a pinned Terraform version on the agent.
+steps:
+  - task: TerraformInstaller@1
+    displayName: "Install Terraform $(terraformVersion)"
+    inputs:
+      terraformVersion: $(terraformVersion)

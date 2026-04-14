@@ -1,0 +1,46 @@
+# Apply jobs — manual approval only, consume plan artifact from plan stage.
+
+.terraform-apply-template:
+  stage: apply
+  before_script:
+    - cd ${TF_ROOT}/${ENVIRONMENT}
+    - terraform init -input=false
+  script:
+    - terraform apply -input=false plan.tfplan
+  when: manual
+
+apply:dev:
+  extends: .terraform-apply-template
+  variables:
+    ENVIRONMENT: dev
+  needs:
+    - job: plan:dev
+      artifacts: true
+  environment:
+    name: dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+apply:rec:
+  extends: .terraform-apply-template
+  variables:
+    ENVIRONMENT: rec
+  needs:
+    - job: plan:rec
+      artifacts: true
+  environment:
+    name: rec
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+apply:prd:
+  extends: .terraform-apply-template
+  variables:
+    ENVIRONMENT: prd
+  needs:
+    - job: plan:prd
+      artifacts: true
+  environment:
+    name: prd
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"

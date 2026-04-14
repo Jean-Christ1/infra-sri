@@ -1,0 +1,9 @@
+# Security stage: gitleaks + tfsec. Runs only after Validate passes.
+stages:
+  - stage: Security
+    displayName: "Security"
+    dependsOn: Validate
+    condition: succeeded()
+    jobs:
+      - template: ../jobs/gitleaks-scan-job.yml
+      - template: ../jobs/tfsec-scan-job.yml

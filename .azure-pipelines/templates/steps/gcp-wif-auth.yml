@@ -1,0 +1,18 @@
+# Authenticate to GCP using Workload Identity Federation via the admin's
+# shared template. No keys, no secrets: the Azure Service Connection assumes
+# the GCP SA through the WIF provider.
+
+parameters:
+  - name: azureServiceConnection
+    type: string
+  - name: gcpServiceAccount
+    type: string
+  - name: gcpWifProvider
+    type: string
+
+steps:
+  - template: gcp/wif-auth.yaml@templates
+    parameters:
+      azureServiceConnection: ${{ parameters.azureServiceConnection }}
+      gcpServiceAccount: ${{ parameters.gcpServiceAccount }}
+      gcpWifProvider: ${{ parameters.gcpWifProvider }}

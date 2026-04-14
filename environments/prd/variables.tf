@@ -6,6 +6,7 @@
 variable "project_id" {
   description = "GCP project ID for the prd environment"
   type        = string
+  default     = "man-prj-sri-p"
 
   validation {
     condition     = length(var.project_id) > 0
@@ -59,35 +60,71 @@ variable "labels" {
   default     = {}
 }
 
-variable "service_accounts" {
-  description = "Map of service accounts with project-level roles only (resource-level roles are in each module)"
-  type = map(object({
-    display_name  = string
-    description   = string
-    project_roles = list(string)
-  }))
-  default = {
-    app = {
-      display_name = "SRI Application Service Account"
-      description  = "Used by Cloud Run to access Cloud SQL, Secret Manager, Vertex AI"
-      project_roles = [
-        "roles/cloudsql.client",
-        "roles/aiplatform.user",
-        "roles/logging.logWriter",
-      ]
-    }
-    deploy = {
-      display_name  = "SRI CI/CD Deployment Service Account"
-      description   = "Used by CI/CD pipeline to build and deploy containers"
-      project_roles = []
-    }
-    scheduler = {
-      display_name  = "SRI Cloud Scheduler Service Account"
-      description   = "Used by Cloud Scheduler to invoke Cloud Run"
-      project_roles = []
-    }
+# ---------------------------------------------------------------------------
+# Service Accounts provisioned by the Manitou platform admin
+# ---------------------------------------------------------------------------
+
+variable "runtime_sa_email" {
+  description = "Email of the Cloud Run runtime SA (provisioned by admin)"
+  type        = string
+  default     = "sa-man-p-run-ops@man-prj-sri-p.iam.gserviceaccount.com"
+}
+
+variable "cicd_sa_email" {
+  description = "Email of the Azure DevOps CI/CD SA (provisioned by admin)"
+  type        = string
+  default     = "sa-man-p-ado-devops@man-prj-sri-p.iam.gserviceaccount.com"
+}
+
+# ---------------------------------------------------------------------------
+# Shared VPC (host project) — managed by the Manitou platform admin
+# ---------------------------------------------------------------------------
+
+variable "shared_vpc_host_project_id" {
+  description = "GCP project ID of the Shared VPC host (prod host project)"
+  type        = string
+  default     = "man-host-project-prod-0cdde83e"
+}
+
+variable "shared_vpc_name" {
+  description = "Name of the shared VPC in the host project"
+  type        = string
+}
+
+variable "shared_subnet_name" {
+  description = "Name of the shared subnet consumed by this service project"
+  type        = string
+}
+
+variable "connector_cidr" {
+  description = "CIDR range for the Serverless VPC Access connector (must be /28, coordinated with admin)"
+  type        = string
+
+  validation {
+    condition     = can(cidrhost(var.connector_cidr, 0))
+    error_message = "Must be a valid CIDR notation."
   }
 }
+
+# ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
+
+variable "db_user" {
+  description = "Name of the PostgreSQL application user"
+  type        = string
+  default     = "sri_app"
+}
+
+variable "db_name" {
+  description = "Name of the PostgreSQL application database"
+  type        = string
+  default     = "sri"
+}
+
+# ---------------------------------------------------------------------------
+# API Activation
+# ---------------------------------------------------------------------------
 
 variable "api_list" {
   description = "List of GCP APIs to enable on the project"
@@ -105,5 +142,6 @@ variable "api_list" {
     "cloudscheduler.googleapis.com",
     "storage.googleapis.com",
     "monitoring.googleapis.com",
+    "bigquery.googleapis.com",
   ]
 }

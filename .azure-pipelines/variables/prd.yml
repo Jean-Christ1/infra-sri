@@ -1,0 +1,14 @@
+# Prod project variables — used by the "prd" environment
+variables:
+  - name: projectId
+    value: "man-prj-sri-p"
+  - name: environment
+    value: "prd"
+  - name: stateBucket
+    value: "man-sri-p-tfstate"
+  - name: azureServiceConnection
+    value: "sa-man-p-sri-cicd"
+  - name: gcpServiceAccount
+    value: "sa-man-p-ado-devops@man-prj-sri-p.iam.gserviceaccount.com"
+  - name: gcpWifProvider
+    value: "projects/899997885944/locations/global/workloadIdentityPools/man-p-ado-pool/providers/man-p-ado-rw"

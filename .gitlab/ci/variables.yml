@@ -1,0 +1,11 @@
+# Pipeline-wide variables and default image.
+variables:
+  TF_VERSION: "1.9.8"
+  TF_ROOT: "environments"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+default:
+  image:
+    name: hashicorp/terraform:${TF_VERSION}
+    entrypoint: [""]

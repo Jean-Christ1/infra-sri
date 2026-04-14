@@ -1,0 +1,58 @@
+# -----------------------------------------------------------------------------
+# Azure DevOps orchestrator pipeline for infra-sri
+# Stages are defined under .azure-pipelines/templates/stages to keep this
+# root file short and readable.
+# Author: Armand Amoussou
+# -----------------------------------------------------------------------------
+
+trigger:
+  branches:
+    include:
+      - main
+      - develop
+  paths:
+    include:
+      - modules/*
+      - environments/*
+      - bootstrap/*
+      - .azure-pipelines/*
+
+pr:
+  branches:
+    include:
+      - main
+      - develop
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: TEMPLATE/pipeline-templates
+      ref: refs/tags/v1.0
+
+variables:
+  - template: variables/common.yml
+
+stages:
+  - template: templates/stages/validate-stage.yml
+  - template: templates/stages/security-stage.yml
+
+  - template: templates/stages/plan-stage.yml
+    parameters:
+      environment: dev
+  - template: templates/stages/plan-stage.yml
+    parameters:
+      environment: rec
+  - template: templates/stages/plan-stage.yml
+    parameters:
+      environment: prd
+
+  - template: templates/stages/apply-stage.yml
+    parameters:
+      environment: dev
+  - template: templates/stages/apply-stage.yml
+    parameters:
+      environment: rec
+  - template: templates/stages/apply-stage.yml
+    parameters:
+      environment: prd

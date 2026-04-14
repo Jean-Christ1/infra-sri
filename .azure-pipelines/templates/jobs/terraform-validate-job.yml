@@ -1,0 +1,19 @@
+# Run `terraform validate` against the given environment, without touching
+# the backend (no GCP auth needed).
+parameters:
+  - name: environment
+    type: string
+
+jobs:
+  - job: terraform_validate_${{ parameters.environment }}
+    displayName: "terraform validate — ${{ parameters.environment }}"
+    pool:
+      vmImage: $(vmImage)
+    steps:
+      - template: ../steps/terraform-setup.yml
+      - bash: |
+          set -euo pipefail
+          cd environments/${{ parameters.environment }}
+          terraform init -backend=false -input=false
+          terraform validate
+        displayName: "validate ${{ parameters.environment }}"

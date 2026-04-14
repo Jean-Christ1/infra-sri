@@ -1,0 +1,12 @@
+# Static-analysis security scan for Terraform modules using tfsec.
+jobs:
+  - job: tfsec
+    displayName: "tfsec — Terraform static security scan"
+    pool:
+      vmImage: $(vmImage)
+    steps:
+      - bash: |
+          set -euo pipefail
+          curl -sSL https://raw.githubusercontent.com/aquasecurity/tfsec/master/scripts/install_linux.sh | bash
+          tfsec --soft-fail .
+        displayName: "tfsec scan"

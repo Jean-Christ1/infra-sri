@@ -1,8 +1,16 @@
 # -----------------------------------------------------------------------------
 # Database module
-# Provisions Cloud SQL for PostgreSQL with private IP, backups, and security
+# Provisions Cloud SQL for PostgreSQL with private IP, backups, and a random
+# password generated at apply time. The password is exposed as a sensitive
+# output so the caller can push it into Secret Manager.
 # Author: Armand Amoussou
 # -----------------------------------------------------------------------------
+
+resource "random_password" "db_password" {
+  length           = 32
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+}
 
 resource "google_sql_database_instance" "main" {
   name                = "${var.naming_prefix}-sql-main"
@@ -70,5 +78,5 @@ resource "google_sql_user" "app" {
   name     = var.db_user
   project  = var.project_id
   instance = google_sql_database_instance.main.name
-  password = var.db_password
+  password = random_password.db_password.result
 }
