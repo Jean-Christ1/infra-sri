@@ -19,6 +19,7 @@ module "labels" {
   team         = var.team
   owner        = var.owner
   region       = var.region
+  extra_labels = var.labels
 }
 
 # ---------------------------------------------------------------------------

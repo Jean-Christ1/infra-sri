@@ -15,8 +15,8 @@ owner        = "b-prigent"
 runtime_sa_email = "sa-man-np-run-ops@man-prj-sri-np.iam.gserviceaccount.com"
 cicd_sa_email    = "sa-man-np-ado-devops@man-prj-sri-np.iam.gserviceaccount.com"
 
-# Shared VPC (non-prod host project) — exact names to confirm with admin
+# Shared VPC (non-prod host project)
 shared_vpc_host_project_id = "man-host-project-non--3e952e05"
-shared_vpc_name            = "REPLACE_WITH_SHARED_VPC_NAME"
-shared_subnet_name         = "REPLACE_WITH_SHARED_SUBNET_NAME"
+shared_vpc_name            = "man-spoke-vpc-lz-nonprod-01"
+shared_subnet_name         = "man-spoke-snet-lz-np-sri-01"
 connector_cidr             = "10.8.0.0/28"
