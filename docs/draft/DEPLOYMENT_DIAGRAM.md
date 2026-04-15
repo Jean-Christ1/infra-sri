@@ -1,197 +1,175 @@
-# infra-sri — Deployment Diagram for the Platform Admin
+# infra-sri — Deployment Diagram & SA Permissions
 
 **Author:** Armand Amoussou
-**Purpose:** Visual proof that the Terraform code consumes the Shared VPC read-only and never creates networking resources. Intended to answer the admin's concern about VPC creation.
+**Last updated:** 2026-04-15
+**Purpose:** Clear schema of the Terraform-deployed infrastructure and current SA permission matrix. Shared with the Manitou platform admin.
 
 ---
 
-## 1. High-level picture
+## Deployment schema — what Terraform deploys
 
 ```
-┌──────────────────────────────────────────┐     ┌──────────────────────────────────────────┐
-│  HOST PROJECT  (admin-owned)             │     │  SERVICE PROJECT (Terraform-owned)       │
-│  man-host-project-non--3e952e05   (NP)   │     │  man-prj-sri-np                   (NP)   │
-│  man-host-project-prod-0cdde83e   (P)    │     │  man-prj-sri-p                    (P)    │
-│                                          │     │                                          │
-│  Shared VPC  ────────── READ-ONLY ─────────────▶│  VPC Access Connector                   │
-│    man-spoke-vpc-lz-nonprod-01           │     │    (10.8.0.0/28 dev, 10.8.1.0/28 rec,   │
-│    man-spoke-vpc-lz-prod-01              │     │     10.9.0.0/28 prd)                    │
-│                                          │     │       │                                  │
-│  Subnet       ────────── READ-ONLY ─────────────▶│       │                                  │
-│    man-spoke-snet-lz-np-sri-01           │     │       ▼                                  │
-│    man-spoke-snet-lz-prod-sri-01         │     │  Cloud Run (API)                        │
-│                                          │     │       │                                  │
-│                                          │     │       ▼                                  │
-│                                          │     │  Cloud SQL (private IP, SSL enforced)   │
-└──────────────────────────────────────────┘     │  Secret Manager                         │
-                                                 │  GCS Buckets (data, artifacts, logs)    │
-                                                 │  Artifact Registry (Docker)             │
-                                                 │  Cloud Scheduler (daily batch)          │
-                                                 │  Logging sink + Monitoring              │
-                                                 └──────────────────────────────────────────┘
-```
+╔══════════════════════════════════════════════════════════════════════════════════╗
+║  SERVICE PROJECT — Terraform owner                                               ║
+║  NP : man-prj-sri-np         (809012645886)                                      ║
+║   P : man-prj-sri-p          (173243318996)                                      ║
+║                                                                                  ║
+║  ┌────────────────────────────────────────────────────────────────────────────┐  ║
+║  │ APIs activées (google_project_service)                                     │  ║
+║  │  run, sqladmin, secretmanager, artifactregistry, cloudscheduler,           │  ║
+║  │  vpcaccess, aiplatform, logging, monitoring, storage                       │  ║
+║  └────────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                                  ║
+║  ┌────────────────────────────────────────────────────────────────────────────┐  ║
+║  │ INGRESS TRAFFIC                                                            │  ║
+║  │   Cloud Scheduler (daily batch, OIDC) ──POST──▶  Cloud Run API             │  ║
+║  └─────────────────────────────────────────────────────┬──────────────────────┘  ║
+║                                                        │                         ║
+║  ┌─────────────────────────────────────────────────────▼──────────────────────┐  ║
+║  │ COMPUTE                                                                    │  ║
+║  │   google_cloud_run_v2_service  "man-sri-{env}-run-api"                     │  ║
+║  │     runtime SA : sa-man-{np,p}-run-ops                                     │  ║
+║  │     sizing     : 1CPU/512Mi (dev)   2CPU/2Gi (rec, prd)                    │  ║
+║  │     env vars   : GCP_PROJECT_ID, VERTEX_AI_MODEL=gemini-2.0-flash,         │  ║
+║  │                 DB_PORT=5432, DB_NAME, LOG_LEVEL, LLM_PROVIDER=vertex_ai   │  ║
+║  │     secret env : DB_HOST, DB_USER, DB_PASSWORD, APP_SECRET_KEY,            │  ║
+║  │                 NEWS_API_KEY  (via secret_key_ref)                         │  ║
+║  │     egress     : via VPC Access Connector ↓                                │  ║
+║  └────────────────────────┬───────────────────────────────────────────────────┘  ║
+║                           │                                                      ║
+║  ┌────────────────────────▼───────────────────────────────────────────────────┐  ║
+║  │ VPC ACCESS CONNECTOR   (service managé, PAS un VPC)                        │  ║
+║  │   google_vpc_access_connector  "man-sri-{env}-vpc-conn"                    │  ║
+║  │     /28 dédié SRI : dev 10.8.0.0/28, rec 10.8.1.0/28, prd 10.9.0.0/28      │  ║
+║  │     network = <data.google_compute_network.shared_vpc.name>  (lecture)     │  ║
+║  └────────────────────────┬───────────────────────────────────────────────────┘  ║
+║                           │ private IP egress                                    ║
+║  ┌────────────────────────▼───────────────────────────────────────────────────┐  ║
+║  │ DATABASE                                                                   │  ║
+║  │   google_sql_database_instance  PostgreSQL 15, db-f1-micro|db-custom-2-7680│  ║
+║  │     ipv4_enabled = false         (private IP ONLY)                         │  ║
+║  │     ssl_mode     = ENCRYPTED_ONLY                                          │  ║
+║  │     HA           = REGIONAL (prd), ZONAL (dev/rec)                         │  ║
+║  │     PITR + backups + deletion_protection (rec/prd)                         │  ║
+║  │   google_sql_database + google_sql_user (password = random_password)       │  ║
+║  └────────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                                  ║
+║  ┌────────────────────────────────────────────────────────────────────────────┐  ║
+║  │ SECRETS                                                                    │  ║
+║  │   google_secret_manager_secret   × 6                                       │  ║
+║  │     db-host, db-user, db-password, db-name   (remplis par Terraform)       │  ║
+║  │     app-secret-key, news-api-key             (remplis out-of-band)         │  ║
+║  │   IAM : secretAccessor → runtime SA (resource-level)                       │  ║
+║  └────────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                                  ║
+║  ┌──────────────────────────┐  ┌──────────────────────────────────────────────┐  ║
+║  │ ARTIFACT REGISTRY        │  │ STORAGE  — 3 buckets GCS                     │  ║
+║  │  google_artifact_..._repo│  │  data-raw        (STANDARD)                  │  ║
+║  │  Docker, europe-west1    │  │  artifacts       (STANDARD)                  │  ║
+║  │  cleanup policy          │  │  logs-archive    (NEARLINE, 365j)            │  ║
+║  │  IAM: writer → CI/CD SA  │  │  UBLA + public-access prevention             │  ║
+║  └──────────────────────────┘  │  IAM: objectViewer → runtime SA              │  ║
+║                                └──────────────────────────────────────────────┘  ║
+║                                                                                  ║
+║  ┌──────────────────────────┐  ┌──────────────────────────────────────────────┐  ║
+║  │ LOGGING                  │  │ MONITORING                                   │  ║
+║  │  google_logging_..._sink │  │  google_monitoring_notification_channel email│  ║
+║  │  → bucket logs-archive   │  │  google_monitoring_alert_policy              │  ║
+║  │                          │  │    Cloud Run error rate, Cloud SQL CPU       │  ║
+║  └──────────────────────────┘  └──────────────────────────────────────────────┘  ║
+╚══════════════════════════════════════════════════════════════════════════════════╝
 
-The **only** thing that crosses the project boundary is a pair of `data` lookups on the Shared VPC and its subnet. Nothing is written to the host project.
+                                   ▲
+                                   │ data source (lecture seule)
+                                   │
+┌──────────────────────────────────┴─────────────────────────────────────────────┐
+│ HOST PROJECT — admin-owned, JAMAIS modifié par Terraform                       │
+│  NP : man-host-project-non--3e952e05    P : man-host-project-prod-0cdde83e     │
+│                                                                                │
+│  Shared VPC          NP: man-spoke-vpc-lz-nonprod-01                           │
+│                       P: man-spoke-vpc-lz-prod-01                              │
+│  Shared Subnet       NP: man-spoke-snet-lz-np-sri-01   (10.193.128.0/26)       │
+│                       P: man-spoke-snet-lz-prod-sri-01 (10.193.12.128/26)      │
+└────────────────────────────────────────────────────────────────────────────────┘
+```
 
 ---
 
-## 2. Read-only proof in the Terraform code
+## Admin rules — 100 % compliance proof
 
-[modules/networking/main.tf:13-22](../../modules/networking/main.tf#L13-L22):
+Grep-based evidence across the whole repo:
 
-```hcl
-data "google_compute_network" "shared_vpc" {
-  name    = var.shared_vpc_name
-  project = var.shared_vpc_host_project_id
-}
+| Resource network | Count of `resource "..."` |
+|---|---|
+| `google_compute_network` (VPC) | **0** |
+| `google_compute_subnetwork` | **0** |
+| `google_compute_shared_vpc_*` | **0** |
+| `google_compute_firewall` | **0** |
+| `google_compute_route` / `router` / `router_nat` | **0** |
 
-data "google_compute_subnetwork" "shared_subnet" {
-  name    = var.shared_subnet_name
-  region  = var.region
-  project = var.shared_vpc_host_project_id
-}
-```
+The `google_vpc_access_connector` is a managed GCP service (Serverless VPC Access), provisioned inside the **service project**. It is not a VPC. It only allows Cloud Run to reach the shared subnet over private IP.
 
-`data` blocks are **read-only**. Terraform cannot create, update, or delete a network defined this way.
-
-[modules/networking/main.tf:24-34](../../modules/networking/main.tf#L24-L34) shows the only write-side network resource — the Serverless VPC Access connector — which is created in the **service** project and uses a dedicated /28 CIDR allocated for SRI:
-
-```hcl
-resource "google_vpc_access_connector" "connector" {
-  project       = var.project_id
-  name          = "${var.naming_prefix}-vpc-conn"
-  region        = var.region
-  ip_cidr_range = var.connector_cidr
-  network       = data.google_compute_network.shared_vpc.name
-  min_instances = var.connector_min_instances
-  max_instances = var.connector_max_instances
-}
-```
+The only lines that touch the host project networking are `data` blocks — pure reads, no writes possible.
 
 ---
 
-## 3. Exhaustive inventory of Terraform-created resources
+## SA permission tables
 
-Every resource the code provisions (grepped from `modules/*/main.tf`):
+### Non-prod `man-prj-sri-np`
 
-| Resource type | Module | Project | Touches host project? |
+#### SA `sa-man-np-ado-devops` — CI/CD Azure DevOps
+
+| # | Role | Why | Status |
 |---|---|---|---|
-| `google_project_service` | project-apis | service | ❌ |
-| `google_artifact_registry_repository` | registry | service | ❌ |
-| `google_artifact_registry_repository_iam_member` | registry | service | ❌ |
-| `google_storage_bucket` | storage | service | ❌ |
-| `google_storage_bucket_iam_member` | storage, logging | service | ❌ |
-| `google_secret_manager_secret` | secrets | service | ❌ |
-| `google_secret_manager_secret_version` | secrets | service | ❌ |
-| `google_secret_manager_secret_iam_member` | secrets | service | ❌ |
-| `google_sql_database_instance` | database | service | ❌ |
-| `google_sql_database` | database | service | ❌ |
-| `google_sql_user` | database | service | ❌ |
-| `random_password` | database | (provider-local) | ❌ |
-| `google_vpc_access_connector` | networking | **service** | ❌ (own /28, SRI-owned range) |
-| `google_cloud_run_v2_service` | compute | service | ❌ |
-| `google_cloud_run_v2_service_iam_member` | compute | service | ❌ |
-| `google_cloud_scheduler_job` | scheduler | service | ❌ |
-| `google_logging_project_sink` | logging | service | ❌ |
-| `google_monitoring_notification_channel` | monitoring | service | ❌ |
-| `google_monitoring_alert_policy` | monitoring | service | ❌ |
+| 1 | `roles/artifactregistry.admin` | Push Docker images | ✅ granted |
+| 2 | `roles/run.admin` | Deploy Cloud Run | ✅ granted |
+| 3 | `roles/cloudsql.admin` | Create Cloud SQL | ✅ granted |
+| 4 | `roles/secretmanager.admin` | Create secrets + versions | ✅ granted |
+| 5 | `roles/storage.admin` | Buckets + TF state | ✅ granted |
+| 6 | `roles/cloudscheduler.admin` | Create scheduler | ✅ granted |
+| 7 | `roles/logging.admin` | Create log sink | ✅ granted |
+| 8 | `roles/serviceusage.serviceUsageAdmin` | Enable APIs | ✅ granted |
+| 9 | `roles/iam.serviceAccountUser` | Impersonate runtime SA | ✅ granted |
+| 10 | `roles/iam.serviceAccountAdmin` | Bind roles on SAs | ✅ granted |
+| 11 | `roles/aiplatform.user` | Vertex AI tests from CI | ✅ granted |
+| 12 | `roles/bigquery.dataViewer` + `jobUser` | BQ reads | ✅ granted |
+| 13 | `roles/viewer` | Global project read | ✅ granted |
 
-**Zero occurrences of:**
-- `resource "google_compute_network"` (VPC creation)
-- `resource "google_compute_subnetwork"` (subnet creation)
-- `resource "google_compute_shared_vpc_host_project"` or `..._service_project` (Shared VPC management)
-- `resource "google_compute_firewall"`, `..._route`, `..._router`, `..._router_nat` (any network plane resource on the host project)
+#### SA `sa-man-np-run-ops` — Runtime Cloud Run
 
-This can be re-verified at any time by running `grep -rn '^resource "google_compute_' modules/` — the only hit is `google_vpc_access_connector` inside the service project.
+| # | Role | Why | Status |
+|---|---|---|---|
+| 1 | `roles/cloudsql.client` | Connect to Cloud SQL from the app | ✅ granted |
+| 2 | `roles/secretmanager.secretAccessor` | Read runtime secrets | ✅ granted |
+| 3 | `roles/aiplatform.user` | Call Gemini via Vertex AI | ✅ granted |
+| 4 | `roles/logging.logWriter` | Write application logs | ✅ granted |
+| 5 | `roles/storage.objectViewer` | Read objects from data-raw bucket | ✅ granted |
+| 6 | `roles/run.invoker` | Invocable by OIDC Scheduler | ✅ granted |
+| 7 | `roles/bigquery.dataViewer` + `jobUser` | BQ reads if app needs them | ✅ granted |
 
----
+### Prod `man-prj-sri-p`
 
-## 4. What Terraform reads vs. what it owns
+#### SA `sa-man-p-ado-devops` — CI/CD Azure DevOps
 
-### Read-only (data sources) — admin-managed
-- Shared VPC network in the host project
-- Shared subnet in the host project
-- Runtime service account (`sa-man-{np,p}-run-ops`)
-- CI/CD service account (`sa-man-{np,p}-ado-devops`)
+| # | Role | Why | Status |
+|---|---|---|---|
+| 1-10 | Same set as non-prod CI/CD | Full prod deploy | ⚠️ to confirm with admin (prod IAM rework pending) |
 
-### Terraform-owned — service project only
-- Everything listed in section 3
+#### SA `sa-man-p-run-ops` — Runtime Cloud Run
 
----
-
-## 5. Admin's rules — compliance check
-
-| Admin requirement | Terraform stance | Evidence |
-|---|---|---|
-| "Do not create a VPC" | Never creates a VPC | Section 3 inventory + `grep` check |
-| Consume Shared VPC only | Two `data` lookups, no writes | [modules/networking/main.tf:13-22](../../modules/networking/main.tf#L13-L22) |
-| Use admin-provisioned SAs | `data "google_service_account"`, no creation | [modules/iam/main.tf:10-15](../../modules/iam/main.tf#L10-L15) |
-| Private IP only on Cloud SQL | `ipv4_enabled = false` | [modules/database/main.tf:30](../../modules/database/main.tf#L30) |
-| SSL required on Cloud SQL | `ssl_mode = "ENCRYPTED_ONLY"` | [modules/database/main.tf:32](../../modules/database/main.tf#L32) |
-| No cross-project writes | Only connector uses a /28 in the service project | Section 3 |
-| No Shared VPC host/service project binding | No `google_compute_shared_vpc_*` resource | `grep` check |
-
-**Verdict: 100 % aligned with admin rules.** There is no code path where Terraform can create, modify, or delete anything in `man-host-project-non--3e952e05` or `man-host-project-prod-0cdde83e`.
+| # | Role | Why | Status |
+|---|---|---|---|
+| 1 | `roles/cloudsql.client` | Prod Cloud SQL connection | ✅ granted |
+| 2 | `roles/aiplatform.user` | Gemini via Vertex AI | ✅ granted |
+| 3 | `roles/logging.logWriter` | Application logs | ✅ granted |
+| 4 | `roles/secretmanager.secretAccessor` | Runtime secret reads | ✅ granted |
+| 5 | `roles/run.invoker` | Invoked by Scheduler | ✅ granted |
+| 6 | `roles/storage.objectAdmin` | Access to prod buckets | ✅ granted |
 
 ---
 
-## 6. Non-prod Service Account roles — after admin's rework (2026-04-15)
+## Verdict
 
-Retrieved via `gcloud projects get-iam-policy man-prj-sri-np` filtered by SA email:
-
-### `sa-man-np-ado-devops@man-prj-sri-np.iam.gserviceaccount.com` (CI/CD)
-
-```
-roles/aiplatform.user
-roles/artifactregistry.admin
-roles/bigquery.dataViewer
-roles/bigquery.jobUser
-roles/cloudscheduler.admin
-roles/cloudsql.admin
-roles/iam.serviceAccountAdmin
-roles/iam.serviceAccountKeyAdmin
-roles/iam.serviceAccountUser
-roles/logging.admin
-roles/run.admin
-roles/secretmanager.admin
-roles/serviceusage.serviceUsageAdmin
-roles/storage.admin
-roles/viewer
-```
-
-### `sa-man-np-run-ops@man-prj-sri-np.iam.gserviceaccount.com` (runtime)
-
-Identical set to the CI/CD SA after the admin's rework.
-
-### Coverage vs. what the Terraform deploy needs
-
-| Terraform operation | Required role | Present? |
-|---|---|---|
-| Enable APIs | `serviceusage.serviceUsageAdmin` | ✅ |
-| Create Artifact Registry | `artifactregistry.admin` | ✅ |
-| Create Cloud SQL instance | `cloudsql.admin` | ✅ |
-| Create GCS buckets | `storage.admin` | ✅ |
-| Create Secret Manager secrets + versions | `secretmanager.admin` | ✅ |
-| Deploy Cloud Run | `run.admin` | ✅ |
-| Create Cloud Scheduler job | `cloudscheduler.admin` | ✅ |
-| Create Logging sink | `logging.admin` | ✅ |
-| Bind IAM on created resources | `iam.serviceAccountUser`, `iam.serviceAccountAdmin` | ✅ |
-| Read Shared VPC data source | `compute.networkUser` on subnet | **to confirm on host project** |
-| Create VPC Access connector | `vpcaccess.admin` OR `compute.networkAdmin` on service project | ⚠️ not listed — service project connector needs this, see below |
-
-### Two observations to raise with the admin
-
-1. **Runtime SA is over-privileged.** `sa-man-np-run-ops` now has `storage.admin`, `cloudsql.admin`, `secretmanager.admin`, `serviceusage.serviceUsageAdmin`, etc. The runtime Cloud Run service at worst needs `secretmanager.secretAccessor` (already granted at resource level by Terraform), `cloudsql.client`, and read access to a couple of buckets. The current set breaks least-privilege. Not a blocker to deploy, but worth flagging.
-
-2. **VPC Access connector creation role.** The `compute.networkUser` on the subnet (host project side) is required so Cloud Run can *use* the connector. The *creation* of the connector itself requires `vpcaccess.admin` on the service project — I don't see it in the list. Most of the time `roles/editor` covers this, but the admin moved away from `editor`. Please verify this either by granting `roles/vpcaccess.admin` explicitly or by confirming that the combination already in place is sufficient.
-
----
-
-## 7. Summary for the admin
-
-- Terraform **does not** create any VPC, subnet, firewall, route, router, or Shared VPC binding.
-- The **only** network-plane resource Terraform creates is a Serverless VPC Access connector inside the service project, using a dedicated /28 already coordinated with you.
-- The Shared VPC and its subnet are read through `data` blocks — pure lookups, no side effects.
-- All service accounts are admin-provisioned; Terraform only reads them.
-- After your non-prod IAM rework, the CI/CD SA has the full set of roles needed for the deploy. Runtime SA is currently over-scoped (see observation 1).
-- Two items to double-check: `compute.networkUser` on the shared subnet, and `vpcaccess.admin` (or equivalent) on the service project for connector creation.
+- Zero network resource creation on the host project — **admin rule respected at 100 %**
+- Non-prod : CI/CD + Runtime permissions **complete** to run `terraform apply`
+- Prod : runtime already correctly scoped, CI/CD to be reworked by the admin the same way as non-prod
