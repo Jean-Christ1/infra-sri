@@ -59,8 +59,8 @@ Before any implementation:
 
 1. Verify git is initialized. If not, run `git init`.
 2. Configure git author:
-   - Read the author name from `CLAUDE.md` authorship section.
-   - Set `git config user.name` and `git config user.email` accordingly.
+   - Read the author credentials from `CLAUDE.md` authorship section.
+   - Set `git config user.name "Armand_isds2021"` and `git config user.email "kouassiarmand.amoussou@gmail.com"`.
 3. Create the initial commit with existing files (CLAUDE.md, README.md, requirements document).
 4. Ensure `main` branch exists (rename default branch if needed).
 5. Push `main` to remote origin.
@@ -206,22 +206,54 @@ If any fixes were needed:
 
 ---
 
-## PHASE 4 — CI/CD PIPELINE AND PRE-COMMIT
+## PHASE 4 — CI/CD PIPELINE, BRANCH PROTECTION, AND MERGE WORKFLOW
 
 ### Step 4.1 — Pre-Commit Configuration
 
-1. Create `.pre-commit-config.yaml` with hooks for: terraform fmt, terraform validate, secrets detection, trailing whitespace.
-2. Document installation in README or `docs/`.
+1. Create `.pre-commit-config.yaml` with hooks for:
+   - terraform fmt, terraform validate, terraform docs
+   - gitleaks (secrets detection)
+   - trailing whitespace, end-of-file fixer, check-yaml, check-json
+   - **no-commit-to-branch** for `main` AND `develop` (prevents accidental direct commits)
+2. Document installation in `docs/` or README.
 - **Verify:** Configuration file is valid YAML.
 - **Commit:** `"Add pre-commit hook configuration"`
 
-### Step 4.2 — GitLab CI/CD Pipeline
+### Step 4.2 — Branch Protection Documentation
 
-1. Create `.gitlab-ci.yml` with stages: validate, security, plan, apply, notify.
-2. Create merge request template `.gitlab/merge_request_templates/default.md`.
-3. Follow the pipeline rules matrix from the project governance.
-- **Verify:** YAML is valid, no credentials in file.
-- **Commit:** `"Add GitLab CI/CD pipeline and MR template"`
+1. Create `docs/branch-protection-rules.md` with protection settings for:
+   - `main`: no direct push, MR required, pipeline must pass, 1 approval, no force push.
+   - `develop`: no direct push, MR required, pipeline must pass, 1 approval, no force push.
+   - Feature branches: no protection needed, temporary, created from develop.
+- **Commit (grouped with 4.3).**
+
+### Step 4.3 — GitLab CI/CD Pipeline
+
+1. Create `.gitlab-ci.yml` with 5 stages: `validate`, `security`, `plan`, `deploy`, `notify`.
+2. Every job must have explicit `rules:` (never `only:`/`except:`). Add inline comments explaining WHY each job exists.
+3. **Validate stage:** terraform fmt + validate per environment (dev always, rec on develop/main, prd on main only).
+4. **Security stage:** gitleaks (hard gate, `allow_failure: false`) + tfsec (soft gate for review).
+5. **Plan stage:** generate plan artifacts per environment. Store readable text output for MR review.
+6. **Deploy stage:** ALL deploy jobs are `when: manual`. Deploy-dev/rec from `develop` only. Deploy-prd from `main` only.
+7. **Notify stage:** pipeline status output (allow_failure: true, never blocks).
+8. No credentials in the YAML file — all via GitLab CI/CD masked variables.
+- **Verify:** YAML valid, no credentials, jobs match the rules matrix.
+
+### Step 4.4 — Merge Request Workflow and Template
+
+1. Create `.gitlab/merge_request_templates/default.md` with: description, type of change, environments affected, pre-merge checklist (code quality + security + plan review + documentation), plan output summary.
+2. Create `docs/merge-request-workflow.md` with:
+   - **Merge order:** feature → develop → main (strict, never skip).
+   - **MR feature → develop:** 10-step verification flow (push → MR → pipeline → review plan → review security → resolve discussions → approve → merge → post-merge pipeline).
+   - **MR develop → main:** 12-step flow (all features merged → deploy dev → deploy rec → smoke test → MR → review prd plan → approve → merge → deploy prd → tag release).
+   - **Hotfix workflow:** main → hotfix/* → main + develop.
+3. Create `docs/cicd-variables.md` documenting all GitLab CI/CD variables (GCP_SA_KEY, project IDs, state bucket, notification webhook) with masked/protected flags.
+- **Commit:** `"Add CI/CD pipeline, branch protections, pre-commit hooks, and merge workflow documentation"`
+
+### Step 4.5 — Update Git Workflow Documentation
+
+1. Update `docs/git-workflow.md` with: branch naming, commit conventions, merge request process, release process, hotfix process, Mermaid diagram.
+- **Commit (if separate changes):** `"Update git workflow documentation"`
 
 ---
 
@@ -294,6 +326,65 @@ Present a final summary:
 - Branch status (main, develop, feature).
 - List of pending client decisions (if any).
 - Next steps for the user.
+
+---
+
+## PHASE 7 — PROJECT TRACKING (.ops/)
+
+### Step 7.1 — Initialize Tracking
+
+1. Verify `.ops/` directory exists with 3 files: `progress-tracker.md`, `interruption-recovery.md`, `STATUS.md`.
+2. Read current git state (`git log --oneline`, `git branch -a`).
+3. Read file system state (modules, environments, docs).
+4. Update ALL 3 `.ops/` files to reflect the actual project state after implementation.
+
+### Step 7.2 — Update Progress Tracker
+
+1. Set global completion percentage based on modules completed vs planned.
+2. Update phase progress table — mark each phase with actual status.
+3. Update module status table — fill in each module's row based on git evidence.
+4. Append session log entry with current date and work summary.
+- **Commit:** `"Update project tracking (.ops/)"`
+
+### Step 7.3 — Update Interruption Recovery
+
+1. Set current phase and task to the exact next action.
+2. Set branch to current branch name.
+3. Set last commit hash.
+4. Update blockers list if any.
+
+---
+
+## PHASE 8 — TRELLO BOARD SYNCHRONIZATION
+
+### Step 8.1 — Load Credentials
+
+1. Read `.trello/config.json` for board configuration.
+2. Read Trello credentials from the path specified in config (external file, never in repo).
+3. Verify API access. If access fails, STOP and report.
+
+### Step 8.2 — Create Board and Lists
+
+1. Create board "infra-sri" in the workspace if it does not exist.
+2. Create all 6 lists: Backlog, To Do, Doing, Code Review, Testing, Done.
+3. Create all labels from the convention in `config.json`.
+
+### Step 8.3 — Create and Populate Cards
+
+1. For each module in `config.json → modules_to_track`:
+   - Create a card using the template in `.trello/TRELLO-SYNC.md`.
+   - Place in the correct list based on actual status (from `.ops/STATUS.md` and git evidence).
+   - Apply priority label.
+   - Add "Definition of Done" checklist.
+   - Add all related commit hashes to the card description.
+
+### Step 8.4 — Audit and Report
+
+1. Verify every module has a card.
+2. Verify no card is in "Done" without commit proof.
+3. Create an audit report card in Done.
+4. Update `.ops/` to reflect Trello sync completion.
+- **Commit:** `"Add Trello integration and initial board synchronization"`
 
 ---
 

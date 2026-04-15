@@ -97,4 +97,4 @@ Before any deployment, verify:
 ## Authorship Rule
 
 All file headers, documentation, and commit messages must attribute authorship to
-**Armand Amoussou (the development team)**. Claude is an assistant only — never the author.
+**Armand Amoussou** (GitLab: Armand_isds2021, Email: kouassiarmand.amoussou@gmail.com). Claude is an assistant only — never the author.

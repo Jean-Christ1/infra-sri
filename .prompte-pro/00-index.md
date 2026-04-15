@@ -1,6 +1,6 @@
 # Implementation Prompts — Step-by-Step Execution Guide
 
-**Author:** Armand Amoussou
+**Author:** Armand Amoussou (GitLab: Armand_isds2021 | Email: kouassiarmand.amoussou@gmail.com)
 **Project:** Infrastructure as Code for Supplier Risk Intelligence (SRI)
 **Purpose:** Complete, ordered sequence of prompts for implementing the full IaC project.
 
@@ -8,7 +8,7 @@
 
 ## Two Execution Modes
 
-### Mode A — SINGLE PROMPT (Recommended)
+### Mode A — FIRST RUN (Project from Zero)
 
 Use **`MASTER-EXECUTION.md`** to execute the entire project in one Claude Code session.
 This prompt orchestrates everything automatically:
@@ -19,8 +19,26 @@ This prompt orchestrates everything automatically:
 5. CI/CD pipeline and pre-commit hooks.
 6. Documentation and README finalization.
 7. Push and merge to `develop`.
+8. Project tracking (.ops/) initialization and state capture.
+9. Trello board setup and automated synchronization.
 
 **How to use:** Copy the content of `MASTER-EXECUTION.md` into a Claude Code session and let it execute.
+**When:** ONLY for the very first session when the project has zero implementation.
+
+### Mode A-bis — RESUME (Continue After Interruption)
+
+Use **`RESUME-EXECUTION.md`** for ALL sessions after the first run.
+This prompt:
+1. Performs a deep audit of everything that exists (git, files, modules, environments, validation).
+2. Cross-references with `.ops/` tracking and the requirements document.
+3. Identifies what is DONE, what is PARTIAL, what is MISSING, what is BROKEN.
+4. Fixes critical issues first (validation errors, broken references).
+5. Resumes implementation from the exact point where it was left off — skipping completed work.
+6. Runs a quality improvement pass (code quality, docs, security).
+7. Updates `.ops/` tracking and Trello.
+
+**How to use:** Copy the content of `RESUME-EXECUTION.md` into a Claude Code session and let it execute.
+**When:** Every session after the first. Handles interruptions, context loss, partial work, and multi-session projects.
 
 ### Mode B — STEP-BY-STEP (Granular Control)
 
@@ -60,6 +78,29 @@ Execute strictly in numerical order. Each prompt is self-contained.
 | 14 | `14-environment-wiring.md` | Integration | Per-environment root configs + end-to-end validation |
 | 15 | `15-documentation-and-readme.md` | Documentation | README, architecture docs, runbooks, CHANGELOG |
 | 16 | `16-cicd-pipeline-and-branches.md` | DevOps | GitLab CI/CD pipeline, pre-commit, MR templates |
+| 17 | `17-project-tracking-ops.md` | Tracking | .ops/ progress tracker, session continuity, STATUS dashboard |
+| 18 | `18-trello-project-management.md` | Tracking | Trello board setup, card creation, automated sync protocol |
+
+### Operational Prompts (Mode C — On-Demand)
+
+| File | Purpose | When to Use |
+|------|---------|-------------|
+| `RESUME-EXECUTION.md` | Resume after interruption, continue from last state | Every session after the first |
+| `AUDIT-COMPLET.md` | Full audit with % progress per module/env | Want a detailed health check |
+| `DEBUG-ET-FIX.md` | Find and fix all bugs, errors, validation failures | Something is broken or suspected |
+| `CODE-REVIEW.md` | Professional scored code review (per module /100) | Before deployment, quality gate |
+| `CONTRE-EXPERTISE.md` | Adversarial independent verification | Second opinion, catch hallucinations |
+| `AUDIT-CICD.md` | CI/CD pipeline analysis, simulation, debug | Pipeline issues or pre-deploy check |
+| *(external)* `claude-skills-kit/COMMANDS-REFERENCE.md` | All chat phrases for every scenario | Reference — what to type in chat |
+
+### Supporting System
+
+| Folder/File | Purpose |
+|-------------|---------|
+| `.ops/` | Project tracking (progress, recovery, status) |
+| `.trello/config.json` | Trello board configuration |
+| `.trello/TRELLO-SYNC.md` | Synchronization protocol |
+| `.trello/product-backlog/` | Ongoing demands input queue → Trello Backlog |
 
 ---
 
@@ -93,6 +134,4 @@ main (protected, production-ready)
 
 After all prompts (or the master prompt) are executed:
 - Run a full `terraform plan` in the dev environment to validate end-to-end.
-- Review all generated documentation for completeness.
-- Verify CI/CD pipeline configuration is ready.
-- All branches pushed and synchronized with remote.
+- Review all genera

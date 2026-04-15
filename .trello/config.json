@@ -1,0 +1,136 @@
+{
+  "project": "infra-sri",
+  "author": "Armand Amoussou",
+  "gitlab_username": "Armand_isds2021",
+
+  "workspace": {
+    "name": "companyprojectentrepriseprojet",
+    "url": "https://trello.com/w/companyprojectentrepriseprojet"
+  },
+
+  "credentials": {
+    "source": "~/.ssh/access-tokens/access-tokens-trello-sri.json",
+    "note": "NEVER commit credentials. Read from external file at runtime only."
+  },
+
+  "board": {
+    "name": "infra-sri",
+    "lists": [
+      {
+        "name": "Backlog",
+        "description": "All identified tasks not yet scheduled",
+        "auto_populate": true
+      },
+      {
+        "name": "To Do",
+        "description": "Tasks selected for current sprint, ready to start",
+        "auto_populate": false
+      },
+      {
+        "name": "Doing",
+        "description": "Tasks actively in progress",
+        "auto_populate": false
+      },
+      {
+        "name": "Code Review",
+        "description": "Terraform code awaiting review and validation",
+        "auto_populate": false
+      },
+      {
+        "name": "Testing",
+        "description": "Modules in terraform validate / plan verification",
+        "auto_populate": false
+      },
+      {
+        "name": "Done",
+        "description": "Fully completed, validated, committed, and pushed",
+        "auto_populate": false
+      }
+    ]
+  },
+
+  "labels": {
+    "red": "Critical / Blocker",
+    "orange": "High Priority",
+    "yellow": "Medium Priority",
+    "green": "Validated / Done",
+    "blue": "Module Development",
+    "purple": "Documentation",
+    "pink": "Testing / Validation",
+    "sky": "CI/CD / Configuration",
+    "lime": "Refactoring / Cleanup",
+    "black": "Blocked / Needs Decision"
+  },
+
+  "card_template": {
+    "fields": [
+      "TASK ID",
+      "MODULE",
+      "CATEGORY",
+      "COMPLEXITY",
+      "SOURCE",
+      "SUMMARY",
+      "ACCEPTANCE CRITERIA",
+      "TECHNICAL NOTES",
+      "RELATED COMMITS",
+      "KEY FILES",
+      "DEFINITION OF DONE",
+      "FIRST ACTIVITY",
+      "LAST ACTIVITY"
+    ]
+  },
+
+  "modules_to_track": [
+    "project-scaffolding",
+    "remote-state-backend",
+    "project-apis",
+    "networking",
+    "iam",
+    "secrets",
+    "database",
+    "storage",
+    "registry",
+    "compute",
+    "scheduler",
+    "logging",
+    "monitoring",
+    "environment-wiring",
+    "documentation",
+    "cicd-pipeline",
+    "pre-commit-hooks",
+    "project-tracking",
+    "trello-sync"
+  ],
+
+  "board_cleanup": {
+    "run_on_first_setup": true,
+    "archive_template_cards": true,
+    "archive_non_standard_lists": true,
+    "remove_template_labels": true,
+    "clear_template_description": true,
+    "standard_lists": ["Backlog", "To Do", "Doing", "Code Review", "Testing", "Done"],
+    "note": "Trello templates pre-populate boards with sample content. This must be cleaned BEFORE any project card is created."
+  },
+
+  "product_backlog": {
+    "folder": ".trello/product-backlog/",
+    "scan_on_every_sync": true,
+    "create_cards_in": "Backlog",
+    "mark_processed": true,
+    "never_delete_files": true,
+    "priority_keywords": {
+      "red": ["urgent", "critical", "blocker", "security", "PRIORITY: HIGH"],
+      "orange": ["important", "required", "must", "nécessaire"],
+      "yellow": ["should", "devrait", "improvement", "PRIORITY: MEDIUM"],
+      "blue": ["default"]
+    }
+  },
+
+  "sync_rules": {
+    "never_delete_cards": true,
+    "auto_move_on_commit": true,
+    "auto_create_missing": true,
+    "require_proof_for_done": true,
+    "language": "English"
+  }
+}

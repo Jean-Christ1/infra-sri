@@ -23,7 +23,7 @@ main ─────────────────────────
 - **Language:** English only
 - **Mood:** Imperative (e.g., "Add networking module", not "Added" or "Adds")
 - **Scope:** One logical change per commit (one module = one commit)
-- **Author:** Armand Amoussou
+- **Author:** Armand_isds2021 &lt;kouassiarmand.amoussou@gmail.com&gt;
 
 ### Examples
 

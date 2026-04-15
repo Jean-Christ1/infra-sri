@@ -9,8 +9,10 @@
 
 ## Authorship — Absolute Rule
 
-**Author:** Armand Amoussou.
-Claude is an AI assistant. Claude must NEVER present itself as the author, creator, or owner of any code, documentation, or deliverable produced in this project. Every file header, git commit, pull request, and documentation must attribute authorship to Armand Amoussou. Claude's role is strictly that of an assistant executing instructions under human supervision.
+**Author:** Armand Amoussou
+**GitLab Username:** Armand_isds2021
+**Email:** kouassiarmand.amoussou@gmail.com
+Claude is an AI assistant. Claude must NEVER present itself as the author, creator, or owner of any code, documentation, or deliverable produced in this project. Every file header, git commit, pull request, and documentation must attribute authorship to Armand Amoussou (GitLab: Armand_isds2021). Claude's role is strictly that of an assistant executing instructions under human supervision.
 
 ---
 
@@ -49,8 +51,11 @@ infra-sri/
 ├── docs/                 # Architecture decisions, runbooks, diagrams
 ├── scripts/              # Helper scripts (validate, plan, apply, destroy)
 ├── .claude/              # Claude Code configuration
-├── .prompte-pro/         # Step-by-step implementation prompts
+├── .prompte-pro/         # Execution prompts (01-18 + MASTER + RESUME + audits + debug + review)
+├── .ops/                 # Project tracking (progress, recovery, status dashboard)
+├── .trello/              # Trello board integration (config, sync protocol, product-backlog/)
 ├── CDC_Deploiement_Infra_GCP_SRI_Manitou.docx  # Requirements specification
+├── CHANGELOG.md          # Version history (Keep a Changelog format)
 └── README.md
 ```
 
@@ -116,9 +121,11 @@ infra-sri/
 
 This project uses **GitFlow** branch management:
 
-- **`main`** — Production-ready code. Only receives merges from `develop` via merge requests. Protected branch.
-- **`develop`** — Integration branch. All feature branches merge here. Must always be in a working state.
+- **`main`** — Production-ready code. Only receives merges from `develop` via merge requests. **Protected branch:** no direct push, MR required, pipeline must pass, minimum 1 maintainer approval.
+- **`develop`** — Integration branch. All feature branches merge here. Must always be in a working state. **Protected branch:** no direct push, MR required, pipeline must pass, minimum 1 approval.
 - **`feature/<name>`** — Working branches for each feature or module. Created from `develop`, merged back into `develop`.
+- **`fix/<name>`** — Bug fix branches. Created from `develop`, merged back into `develop`.
+- **`hotfix/<name>`** — Critical fix branches. Created from `main`, merged into both `main` AND `develop`.
 
 ### Branch Initialization
 
@@ -132,7 +139,7 @@ Before any development work, the repository MUST have:
 - Commit messages in English, imperative mood (e.g., "Add networking module").
 - One logical change per commit (one module = one commit).
 - Every commit must pass pre-commit checks before being accepted.
-- Author: Armand Amoussou (configured via `git config user.name` and `git.config user.email`).
+- Author: `git config user.name "Armand_isds2021"` and `git config user.email "kouassiarmand.amoussou@gmail.com"`.
 
 ### Pre-Commit Checks
 
@@ -144,8 +151,10 @@ Before every commit, the following checks MUST pass:
 ### Push and Merge Discipline
 
 - Push feature branch to remote after each significant milestone (module completed + verified).
-- Merge feature branch into `develop` only after all verification checks pass.
-- Merge `develop` into `main` only after full integration validation (Prompt 14 complete).
+- Merge feature branch into `develop` only via merge request after all verification checks pass (pipeline green, plan reviewed, security scan clean).
+- Merge `develop` into `main` only via merge request after full integration validation: dev deployed and tested, rec deployed and tested, all pipeline stages green.
+- **Merge order is strict:** `feature/*` → `develop` → `main`. Never skip `develop`. Never push directly to `develop` or `main`.
+- Deploy jobs are always manual (even dev). Never auto-apply infrastructure changes.
 
 ---
 
@@ -178,7 +187,7 @@ Before any deliverable is considered complete, verify:
 - [ ] IAM follows least-privilege principle.
 - [ ] Deletion protection enabled for stateful resources (Cloud SQL, GCS).
 - [ ] Labels applied to all resources.
-- [ ] Authorship attributed to Armand Amoussou in all file headers.
+- [ ] Authorship attributed to Armand Amoussou (Armand_isds2021) in all file headers.
 
 ---
 
